@@ -1,6 +1,7 @@
 /* Sweet Spot · catalogue de raquettes : valeurs MESURÉES CORDÉES, 27 pouces.
    Source : Tennis Warehouse (fiches produit et tests) pour la masse, l'équilibre, le swingweight, la rigidité et le profil ;
-   Tennis Warehouse University (outil de comparaison) pour le twistweight. Relevé en décembre 2026.
+   Tennis Warehouse University (outil de comparaison) pour le twistweight. Relevé en décembre 2026, recoupé une seconde fois
+   sur TWU (seule correction : équilibre de la Ripcord). Profils (beam) non revérifiés : pages produit inaccessibles.
    m : masse cordée (g) · b : équilibre (cm depuis le talon) · sw, tw : kg·cm² · ra : rigidité · head : po² · beam : profil max (mm)
    shape : 'oval' (classique) ou 'iso' (tamis carré Yonex) · g0 : masse non cordée annoncée · twEst : twistweight de la version précédente
    est : valeurs estimées (fabricant non mesuré) · uns : fiche non cordée, convertie en cordée par l'appli. */
@@ -33,11 +34,11 @@ const CATALOG = [
   R('yonex-ezone98-25', 'Yonex EZONE 98', '2025', 305, 323, 32.5, 320, 15.0, 63, 98, 24.5, 'iso'),
   R('tecnifibre-tfx1-300', 'Tecnifibre TF-X1 300', '', 300, 315, 33.0, 323, 14.8, 71, 100, 24),
   R('tecnifibre-tfight-300', 'Tecnifibre T-Fight 300', '', 300, 318, 33.0, 318, 15.3, 65, 100, 22.5),
-  R('tecnifibre-tf40-305', 'Tecnifibre TF40 305 16×19', '2024', 305, 320, 33.2, 320, 14.4, 64, 98, 22, 'oval', { twEst: true }),
+  R('tecnifibre-tf40-305', 'Tecnifibre TF40 305 16×19', '2024', 305, 320, 33.2, 320, 14.4, 64, 98, 22),
   R('dunlop-sx300-25', 'Dunlop SX 300', '2025', 300, 318, 33.0, 318, 15.0, 69, 100, 26, 'oval', { twEst: true }),
   R('dunlop-fx500-25', 'Dunlop FX 500', '2025', 300, 318, 33.0, 320, 15.9, 68, 100, 26),
   R('dunlop-cx200', 'Dunlop CX 200', '', 305, 320, 32.1, 308, 14.0, 64, 98, 21.5),
-  R('prince-ripcord100-300', 'Prince Ripcord 100 300 g', '2025', 300, 318, 33.0, 322, 16.3, 68, 100, 27),
+  R('prince-ripcord100-300', 'Prince Ripcord 100 300 g', '2025', 300, 318, 32.4, 322, 16.3, 68, 100, 27),
   // Artengo : seules la masse (300 g), l'équilibre (31,5 cm) et un swingweight (270) non cordés sont publiés ; twistweight estimé
   { k: 'artengo-tr960-cp', name: 'Artengo TR960 Control Pro', year: '', g0: 300, head: 100, mains: 16, crosses: 19, beam: 22, shape: 'oval', uns: { m: 300, b: 31.5, sw: 270, tw: 13.9 }, ra: 69, est: true }
 ];
