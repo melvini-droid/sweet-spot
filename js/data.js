@@ -136,6 +136,21 @@ const STRING_LIST = [
   { id: 'hybrid', name: 'Hybride : boyau en montants, polyester en travers', mat: 'hybrid', gauge: 1.27, shaped: false, color: '#e9d9a8', sm: 17.5 }
 ];
 const MAT_LABEL = { poly: 'polyester', multi: 'multifilament', gut: 'boyau naturel', synth: 'boyau synthétique', hybrid: 'hybride' };
-const api = { STRING_LIST, MAT_LABEL, XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
+/* Raquettes de pros : aucune marque ne publie les specs réelles des raquettes de match. Relevés de sites spécialisés
+   (tennisnerd.net, dadracket.com, tenniscompanion.org), photos de cordeurs ou mesures d'occasion, relevés en décembre 2026.
+   m, b, sw : cordée (g, cm depuis le talon, kg·cm²). conf : 'medium' = mesure publiée, 'low' = estimation ou chiffres divergents. */
+const PROS = [
+  { id: 'sinner', name: 'Jannik Sinner', frame: 'Head Speed (moule pro TGT 301.4)', m: 325, b: 33.3, sw: 340, strings: 'Head Hawk Touch 1,30, 24 à 28 kg selon les sources', conf: 'low', note: 'Plomb à 10h et 2h d\'après les photos.', url: 'https://tenniscompanion.org/players/gear/jannik-sinner/' },
+  { id: 'alcaraz', name: 'Carlos Alcaraz', frame: 'Babolat Pure Aero 98', m: 330, b: 32.4, sw: 327, strings: 'Babolat RPM Team 1,30, 23 à 25 kg', conf: 'medium', note: 'Proche du modèle de série ; chiffres cordés déduits des mesures non cordées.', url: 'https://www.tennisnerd.net/gear/racquets/carlos-alcaraz-racquet' },
+  { id: 'djokovic', name: 'Novak Djokovic', frame: 'Head Speed Pro (moule pro PT113B, 95 po²)', m: 353, b: 32.4, sw: 360, strings: 'Boyau en montants, Luxilon ALU Power Rough en travers, 26 à 28 kg', conf: 'medium', note: 'Mesure publiée de 2018, toujours citée.', url: 'https://tennisnerd.net/gear/racquets/novak-djokovics-tennis-racquet/2935' },
+  { id: 'medvedev', name: 'Daniil Medvedev', frame: 'Tecnifibre T-Fight (moule pro Dynacore 95)', m: 354, b: 31.4, sw: 347, strings: 'Tecnifibre Razor Soft, 21 à 22 kg', conf: 'medium', note: 'Mesure publiée en 2026.', url: 'https://www.dadracket.com/?p=5767' },
+  { id: 'sabalenka', name: 'Aryna Sabalenka', frame: 'Wilson Blade 98 18×20', m: 324, b: 32.7, sw: 326, strings: 'Luxilon ALU Power en montants, Luxilon Ace en travers', conf: 'medium', note: 'Mesure publiée en 2026.', url: 'https://www.tennisnerd.net/gear/racquets/pro-player-racquets/aryna-sabalenkas-racquet/24697' },
+  { id: 'zverev', name: 'Alexander Zverev', frame: 'Head Gravity Pro (moule pro TGT 344.3)', m: 344, b: 33.0, sw: 360, strings: 'Head Hawk Touch 1,25 et boyau Babolat VS Touch, environ 21 kg', conf: 'low', note: 'Ancien réglage ; il serait passé à une Gravity Tour en 2026.', url: 'https://www.tennisnerd.net/gear/racquets/pro-player-racquets/alexander-zverevs-racquet/5536' },
+  { id: 'ruud', name: 'Casper Ruud', frame: 'Yonex (moule pro DR 100 Plus, 27,5 po)', m: 330, b: 33.5, sw: 350, strings: 'Yonex Poly Tour Pro et Poly Tour Spin 1,25', conf: 'low', note: 'Masse approximative, swingweight estimé.', url: 'https://tennisnerd.net/gear/racquets/casper-ruuds-racquet/4935' },
+  { id: 'rune', name: 'Holger Rune', frame: 'Babolat Pure Aero 98 (moule VS, 16×20)', m: 337, b: 32.6, sw: 335, strings: 'Babolat RPM Blast 1,30', conf: 'low', note: 'Chiffres très variables selon les sources (332 à 342 g).', url: 'https://www.dadracket.com/?p=6038' },
+  { id: 'fritz', name: 'Taylor Fritz', frame: 'Head Radical (moule pro TGT 260.3)', m: 321, b: 33.4, sw: 330, strings: 'Boyau en montants, Head Hawk en travers, environ 23 kg', conf: 'low', note: 'Chiffres cordés déduits ; les sources se contredisent.', url: 'https://www.dadracket.com/?p=5342' },
+  { id: 'tsitsipas', name: 'Stefanos Tsitsipas', frame: 'Wilson Blade 98 18×20 (ancien moule pro)', m: 335, b: 32.7, sw: 345, strings: 'Hybride avec boyau', conf: 'low', note: 'Milieu des fourchettes publiées : 325 à 340 g, swingweight 339 à 359.', url: 'https://www.tennisnerd.net/gear/racquets/pro-player-racquets/stefanos-tsitsipas-racquet/17305' }
+];
+const api = { PROS, STRING_LIST, MAT_LABEL, XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Data = api;
 })(typeof self !== 'undefined' ? self : this);

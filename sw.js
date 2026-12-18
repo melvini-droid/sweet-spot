@@ -1,7 +1,7 @@
 /* Sweet Spot · service worker : l'appli s'ouvre sans réseau.
    Fichiers de l'appli : réseau d'abord (toujours la dernière version en ligne), cache sinon.
    Bibliothèque 3D et polices (CDN) : cache d'abord, elles ne changent pas. */
-const CACHE = 'sweetspot-2.5.0';
+const CACHE = 'sweetspot-2.6.0';
 const SHELL = ['./', 'index.html', 'manifest.webmanifest', 'js/core.js', 'js/data.js', 'js/scene.js', 'js/app.js', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-32.png'];
 const CDN = 'https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js';
 self.addEventListener('install', e => {

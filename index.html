@@ -359,6 +359,12 @@ details.more>*+*{margin-top:10px}
 .saves{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .saves .f{flex:1 1 200px}
 .jr{display:grid;gap:10px}
+.pro-specs{display:grid;grid-template-columns:auto repeat(3,minmax(0,1fr));gap:6px 12px;font-size:14.5px;align-items:baseline}
+.pro-specs .h{font-size:13px;font-weight:600;color:var(--muted)}
+.pro-specs .num{font-size:18px;font-weight:700}
+.conf{display:inline-block;font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px}
+.conf.medium{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.conf.low{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
 .jre{background:var(--soft);border-radius:18px;padding:12px 14px;display:grid;gap:6px}
 .jre .x{width:36px;height:36px;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer}
 .res .tagc{margin-right:4px}
@@ -571,6 +577,11 @@ body.noscroll{overflow:hidden}
         <section class="sec">
           <header><h2>Chiffre par chiffre</h2></header>
           <div class="cmp" id="c-bars"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Comme un pro</h2><p class="muted small">Choisis un joueur : Sweet Spot calcule le plomb pour rapprocher ta raquette nue de la masse, de l'équilibre et du swingweight de sa raquette de match. Leurs specs ne sont pas publiées par les marques : ce sont des relevés de sites spécialisés, plus ou moins fiables.</p></header>
+          <label class="f">Joueur<select class="in" id="pro-sel"></select></label>
+          <div id="pro-out" class="sec"></div>
         </section>
         <section class="sec">
           <header><h2>Notes labo Extreme Tennis</h2><p class="muted small">Leurs notes sur 100, raquettes non cordées et sans plomb. Leur échelle : 85 et plus exceptionnel, 70 à 84 très bon, 55 à 69 correct.</p></header>

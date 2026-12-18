@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.5.0', VDATE = '18 décembre 2026';
+const VERSION = '2.6.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -466,6 +466,7 @@ function renderCmp() {
     const v = f(r), p = Math.max(3, Math.min(100, (v - lo) / (hi - lo) * 100));
     return '<div class="b"><div><i style="width:' + p.toFixed(1) + '%;background:' + r.col + '"></i></div><em>' + fr(v, dd) + '</em></div>';
   }).join('') + '</div>').join('');
+  renderPro();
   // Notes labo Extreme Tennis (raquettes nues)
   const xl = [[S.base.key, 'var(--mine)'], [S.cmp[0], 'var(--cmpa)'], [S.cmp[1], 'var(--cmpb)']].filter(([k]) => D.XT[k]).map(([k, col]) => ({ col, v: q => D.XT[k][q] }));
   $('c-xt').innerHTML = xl.length ? xtBars(xl) : '<p class="muted">Aucune de ces raquettes n\'a de test labo Extreme Tennis.</p>';
@@ -496,6 +497,46 @@ function renderCmp() {
     } else h += '<div class="muted">Ta raquette a déjà un twistweight au moins égal (' + fr(a.TW, 2) + ' contre ' + fr(ca.tw, 2) + ').</div>';
   }
   o.innerHTML = h;
+}
+
+/* ---------- Comme un pro ---------- */
+/* Plomb sur la raquette nue pour approcher masse, équilibre et swingweight du pro.
+   On essaie les trois à la fois (manche, 3h/9h, 12h), sinon swingweight et équilibre (manche, 12h), sinon le swingweight seul (10h/2h). */
+function proPlan(P) {
+  const b = baseObj(), z = C.computeAll(b, []).before, top = C.piecePos({ track: 'hoop', p: 0 }, G).x, side = C.piecePos({ track: 'hoop', p: 90 }, G).x, ten = C.piecePos({ track: 'hoop', p: 60 }, G).x;
+  const mk = (w, keys) => { const pcs = []; keys.forEach((k, i) => { const v = w[i]; if (v < 0.05) return; if (k === 'grip') pcs.push({ track: 'axis', p: 8, w: Math.round(v * 2) / 2, sym: false }); else if (k === 'top') pcs.push({ track: 'hoop', p: 0, w: Math.round(v * 2) / 2, sym: false }); else if (k === 'side') pcs.push({ track: 'hoop', p: 90, w: Math.round(v) / 2, sym: true }); else pcs.push({ track: 'hoop', p: 60, w: Math.round(v) / 2, sym: true }); }); return pcs.filter(p => p.w > 0); };
+  let r = C.solveLead(z.M, z.B, z.SW, { sw: P.sw, bal: P.b, mass: P.m }, [8, side, top]);
+  if (r.ok) return { full: true, what: 'masse, équilibre et swingweight', pcs: mk(r.w, ['grip', 'side', 'top']) };
+  r = C.solveLead(z.M, z.B, z.SW, { sw: P.sw, bal: P.b }, [8, top]);
+  if (r.ok) return { full: false, what: 'équilibre et swingweight', pcs: mk(r.w, ['grip', 'top']) };
+  r = C.solveLead(z.M, z.B, z.SW, { sw: P.sw }, [ten]);
+  if (r.ok) return { full: false, what: 'swingweight', pcs: mk(r.w, ['ten']) };
+  return { full: false, what: '', pcs: [], why: r.reason };
+}
+let proBuilt = false;
+function renderPro() {
+  if (!proBuilt) { proBuilt = true; $('pro-sel').innerHTML = D.PROS.map(p => '<option value="' + p.id + '">' + esc(p.name) + '</option>').join(''); }
+  const P = D.PROS.find(p => p.id === S.pro) || D.PROS[0]; $('pro-sel').value = P.id;
+  const z = EV.all.before, pl = proPlan(P), e = pl.pcs.length ? C.evaluate(baseObj(), pl.pcs, G, spec(), prof(), ref()) : null, a = e ? e.all.after : z, L = EV.L;
+  const row = (l, u, f, d) => '<span>' + l + '</span><span class="num">' + fr(f(z), d) + '<small> ' + u + '</small></span><span class="num">' + fr(f(a), d) + '</span><span class="num">' + fr(f(P), d) + '</span>';
+  let h = '<div class="res"><div><b>' + esc(P.frame) + '</b> <span class="conf ' + P.conf + '">' + (P.conf === 'medium' ? 'mesure publiée' : 'estimation') + '</span></div><div class="small muted">' + esc(P.note) + ' Cordage : ' + esc(P.strings) + '. <a href="' + esc(P.url) + '" target="_blank" rel="noopener">Source</a></div>' +
+    '<div class="pro-specs"><span></span><span class="h">Ta raquette nue</span><span class="h">Avec le plomb</span><span class="h">' + esc(P.name.split(' ').pop()) + '</span>' +
+    row('Masse', 'g', o => o.M != null ? o.M : o.m, 0) + row('Équilibre', 'cm', o => o.B != null ? o.B : o.b, 1) + row('Swingweight', '', o => o.SW != null ? o.SW : o.sw, 0) + '</div></div>';
+  if (pl.pcs.length) {
+    const tot = pl.pcs.reduce((s, p) => s + (p.sym ? 2 : 1) * p.w, 0), over = a.SW - (L.swIdeal + L.swWin);
+    h += '<div class="res"><div>Pour copier ' + pl.what + ' : <b>' + esc(phrase(pl.pcs)) + '</b> (' + fr(tot, tot % 1 ? 1 : 0) + ' g).</div>' +
+      (pl.full ? '' : '<div class="small muted">La copie complète est impossible : sa raquette est ' + (P.m < z.M ? 'plus légère que la tienne, et le plomb ne fait qu\'ajouter.' : 'trop différente pour tout égaler avec du plomb.') + '</div>') +
+      (over > 3 ? '<div class="warn small">Attention : swingweight ' + fr(a.SW, 0) + ', au-dessus de ta zone (jusqu\'à ' + fr(L.swIdeal + L.swWin, 0) + ' pour ton profil). Pose d\'abord la moitié et joue quelques séances.</div>' : '') +
+      '<div class="small muted">Le moule, la taille du tamis, la rigidité et le plan de cordage de sa raquette ne se copient pas : tu auras ses chiffres, pas sa raquette.</div>' +
+      '<div><button class="btn pri sm" type="button" id="pro-apply">Mettre sur mes curseurs</button></div></div>';
+    $('pro-out')._pcs = pl.pcs;
+  } else {
+    const close = Math.abs(P.sw - z.SW) <= 4 && Math.abs(P.m - z.M) <= 8 && Math.abs(P.b - z.B) <= 0.6;
+    if (close) h += '<div class="res"><div><b>Ta raquette nue est déjà très proche de la sienne</b> : moins de 4 points de swingweight, 8 g et 6 mm d\'équilibre d\'écart. Pas besoin de plomb pour s\'en rapprocher.</div></div>';
+    else h += '<div class="res"><div>Impossible de s\'en approcher avec du plomb : ' + (P.sw < z.SW ? 'son swingweight (' + fr(P.sw, 0) + ') est plus bas que celui de ta raquette nue (' + fr(z.SW, 0) + ')' : esc(pl.why || 'il faudrait retirer de la masse')) + '.</div></div>';
+    $('pro-out')._pcs = null;
+  }
+  $('pro-out').innerHTML = h;
 }
 
 /* ---------- Labo Extreme Tennis ---------- */
@@ -608,6 +649,8 @@ function bind() {
   $('c-a').addEventListener('change', e => { S.cmp[0] = e.target.value; setDuel(); render(); });
   $('c-b').addEventListener('change', e => { S.cmp[1] = e.target.value; render(); });
   $('duel').addEventListener('change', e => { S.duel = e.target.checked; setDuel(); render(); });
+  $('pro-sel').addEventListener('change', e => { S.pro = e.target.value; renderPro(); save(); });
+  $('pro-out').addEventListener('click', e => { if (e.target.id === 'pro-apply' && $('pro-out')._pcs) { applyPcs($('pro-out')._pcs); selectTab('lead'); } });
   $('c-match').addEventListener('click', e => {
     if (e.target.id !== 'm-apply' || !$('c-match')._pcs) return;
     push(); addPcs($('c-match')._pcs); render();
