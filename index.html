@@ -584,7 +584,12 @@ details.more>*+*{margin-top:10px}
 /* PWA : mode hors ligne et bouton d'installation (Android, Chrome, Edge ; sur iPhone : Partager, puis « Sur l'écran d'accueil ») */
 (function () {
   if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost|^http:\/\/127\./.test(location.href)) {
-    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+    try {
+      var had = !!navigator.serviceWorker.controller, reloaded = false;
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update(); }).catch(function () {});
+      // Nouvelle version installée : on recharge une fois pour l'afficher
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (had && !reloaded) { reloaded = true; location.reload(); } });
+    } catch (e) {}
   }
   var ev = null, b = document.getElementById('install');
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; b.hidden = false; });
