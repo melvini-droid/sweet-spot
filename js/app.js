@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.4.0', VDATE = '18 décembre 2026';
+const VERSION = '2.5.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -26,7 +26,7 @@ const geomOf = (c, len) => C.geom(c.head, len || C.LEN, { shape: c.shape, beam: 
 for (const c of D.CATALOG) if (c.uns) Object.assign(c, C.stringUp(Object.assign({ len: C.LEN }, c.uns), geomOf(c), c.sm || D.STRINGS));
 function catBase(c) {
   const u = c.uns || c;
-  return { key: c.k, name: c.name, year: c.year, m: u.m, b: u.b, sw: u.sw, tw: u.tw, ra: c.ra, head: c.head, mains: c.mains, crosses: c.crosses, inch: 27, shape: c.shape || 'oval', beam: c.beam || 23, uns: !!c.uns, sm: c.sm || D.STRINGS, str: c.str || '' };
+  return { key: c.k, name: c.name, year: c.year, m: u.m, b: u.b, sw: u.sw, tw: u.tw, ra: c.ra, head: c.head, mains: c.mains, crosses: c.crosses, inch: 27, shape: c.shape || 'oval', beam: c.beam || 23, sid: 'poly125', tension: 23, uns: !!c.uns, sm: c.sm || D.STRINGS, str: c.str || '' };
 }
 function catName(c) { return c.name + (c.year ? ' (' + c.year + ')' : ''); }
 function defaults() {
@@ -41,7 +41,9 @@ const refCache = {};
 const lenCm = () => (+S.base.inch || 27) * 2.54;
 /* Raquette cordée, sans plomb : saisie directe, ou fiche non cordée + cordage */
 const baseObj = () => { const b = S.base, raw = { m: b.m, b: b.b, sw: b.sw, tw: b.tw, len: lenCm() }; return b.uns ? C.stringUp(raw, G, +b.sm || 0) : raw; };
-const spec = () => ({ ra: S.base.ra, mains: S.base.mains, crosses: S.base.crosses, head: S.base.head });
+const strOf = () => D.STRING_LIST.find(x => x.id === S.base.sid) || D.STRING_LIST[0];
+const strFx = () => C.stringFx(Object.assign({}, strOf(), { tension: S.base.tension || 23 }));
+const spec = () => { const f = strFx(); return { ra: S.base.ra, mains: S.base.mains, crosses: S.base.crosses, head: S.base.head, sb: f.sb, ss: f.ss }; };
 function ref() {
   const L = S.player.level; if (refCache[L]) return refCache[L];
   const v = C.levelInfo(L).v;
@@ -76,7 +78,7 @@ function save() {
 let gl = false;
 function rebuild() {
   G = geomOf(S.base, lenCm());
-  if (gl) S3.setRacket({ g: G, mains: S.base.mains, crosses: S.base.crosses, paint: D.paintOf(S.base.key), strColor: /black/i.test(S.base.str || '') ? '#1f2024' : '#f1f1ea' });
+  if (gl) S3.setRacket({ g: G, mains: S.base.mains, crosses: S.base.crosses, paint: D.paintOf(S.base.key), strColor: strOf().color });
   setDuel();
 }
 function setDuel() {
@@ -100,6 +102,7 @@ function renderPane(opt) {
   if (S.tab === 'lead') renderLead(opt);
   else if (S.tab === 'game') renderGame();
   else if (S.tab === 'cmp') renderCmp();
+  else if (S.tab === 'str') renderStr();
   else renderRk();
 }
 
@@ -142,7 +145,7 @@ function rangeOf(pc) {
   return { min: 0.5, max: G.shaftTop, step: 0.1 };
 }
 function renderLead(opt) {
-  renderWelcome();
+  renderWelcome(); renderSaves();
   const L = $('pieces'), free = S.pieces.filter(pc => !pc.z);
   document.querySelectorAll('#goals [data-g]').forEach(b => b.setAttribute('aria-pressed', String(S.goals.includes(b.dataset.g))));
   $('gmax').value = S.gmax; $('gmax-v').textContent = S.gmax + ' g';
@@ -410,7 +413,7 @@ function renderProfile() {
 }
 function renderGame() {
   const a = EV.all.after, z = EV.all.before, d0 = EV.d0, d1 = EV.d1, L = EV.L;
-  renderProfile();
+  renderProfile(); renderJournal();
   $('fit').innerHTML = EV.fit1 + '<small>/100</small>';
   $('fit-sub').textContent = 'Raquette nue : ' + EV.fit0 + ' · réglage affiché : ' + EV.fit1 + (EV.fit1 !== EV.fit0 ? ' (' + sg(EV.fit1 - EV.fit0, 0) + ')' : '') + ' · profil ' + S.player.level;
   const m = $('fit-meter'); m.firstElementChild.style.width = EV.fit1 + '%'; m.lastElementChild.style.left = 'calc(' + EV.fit0 + '% - 1.5px)';
@@ -546,7 +549,7 @@ function demoSwing() {
 /* ---------- Événements ---------- */
 function selectTab(t) {
   S.tab = t;
-  for (const [id, p] of [['lead', 'p-lead'], ['cmp', 'p-cmp'], ['game', 'p-game'], ['rk', 'p-rk']]) { $('tab-' + id).setAttribute('aria-selected', String(id === t)); $(p).hidden = id !== t; }
+  for (const [id, p] of [['lead', 'p-lead'], ['str', 'p-str'], ['cmp', 'p-cmp'], ['game', 'p-game'], ['rk', 'p-rk']]) { $('tab-' + id).setAttribute('aria-selected', String(id === t)); $(p).hidden = id !== t; }
   renderPane({}); save();
 }
 function bind() {
@@ -630,10 +633,10 @@ function bind() {
   $('r-len').addEventListener('change', e => { push(); S.base.inch = +e.target.value; rebuild(); render(); });
   $('r-reset').addEventListener('click', () => { const c = D.CATALOG.find(q => q.k === S.base.key); if (!c) return; push(); S.base = catBase(c); rebuild(); fillRk(); render(); });
   // Onglets
-  const tabs = ['lead', 'cmp', 'game', 'rk'];
+  const tabs = ['lead', 'str', 'cmp', 'game', 'rk'];
   tabs.forEach((t, i) => {
     $('tab-' + t).addEventListener('click', () => selectTab(t));
-    $('tab-' + t).addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : 3)) % 4]; selectTab(n); $('tab-' + n).focus(); } });
+    $('tab-' + t).addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length]; selectTab(n); $('tab-' + n).focus(); } });
   });
   // Scène
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (!gl) return; S3.setView(b.dataset.view); onAuto(false); }));
@@ -746,6 +749,162 @@ function bindMine() {
   });
 }
 
+/* ---------- Cordage ---------- */
+function bindStr() {
+  $('s-str').addEventListener('change', e => {
+    const x = D.STRING_LIST.find(q => q.id === e.target.value); if (!x) return;
+    push(); S.base.sid = x.id; S.base.str = x.name; S.base.sm = x.sm; rebuild(); render();
+  });
+  $('s-t').addEventListener('input', e => { push(true); S.base.tension = +e.target.value; render(); });
+}
+let strBuilt = false;
+function renderStr() {
+  const st = strOf(), T = S.base.tension || 23, f = strFx();
+  if (!strBuilt) { strBuilt = true; $('s-str').innerHTML = D.STRING_LIST.map(x => '<option value="' + x.id + '">' + esc(x.name) + '</option>').join(''); }
+  $('s-str').value = st.id; $('s-t').value = T; $('s-t-v').textContent = fr(T, T % 1 ? 1 : 0) + ' kg';
+  $('s-info').textContent = D.MAT_LABEL[st.mat] + ' · ' + fr(st.gauge, 2) + ' mm · ' + (st.shaped ? 'profilé' : 'rond') + ' · tamis ' + (f.sb < 0.97 ? 'plus souple' : f.sb > 1.03 ? 'plus raide' : 'aussi raide') + ' que la référence, effet ' + (f.ss > 1.03 ? 'plus fort' : f.ss < 0.97 ? 'plus faible' : 'équivalent') + '.';
+  const r = C.evaluate(baseObj(), S.pieces, G, Object.assign(spec(), { sb: 1, ss: 1 }), prof(), ref());
+  $('s-imp').innerHTML = ['power', 'control', 'spin', 'comfort', 'forgive'].map(k => {
+    const v = EV.i1[k], o = r.i1[k], dd = v - o;
+    return '<div class="r' + (S.goals.includes(k) ? ' goal' : '') + '"><span>' + AXL[k] + '</span><div class="bar">' + band(k) + '<i style="width:' + v + '%"></i><u style="left:calc(' + o + '% - 1.5px)"></u></div><span class="v">' + v + (dd ? '<small class="' + (dd > 0 ? 'up' : 'down') + '">' + sg(dd, 0) + '</small>' : '') + '</span></div>';
+  }).join('');
+  const t = [];
+  if (S.goals.includes('spin') && !(st.mat === 'poly' && st.shaped)) t.push('<b>Pour ton objectif lift</b> : un polyester profilé (Black Code, RPM Blast, Hyper-G, Lynx Tour) en 1,20 à 1,25 mm.');
+  if ((S.goals.includes('comfort') || pv('arm') >= 6) && st.mat === 'poly') t.push('<b>Pour ménager ton bras</b> : un multifilament, un hybride ou un boyau, ou au moins 1 à 2 kg de tension en moins.');
+  if (st.mat === 'poly' && T > 25) t.push('<b>' + fr(T, 1) + ' kg en polyester</b>, c\'est dur pour le bras et ça réduit le lift : la plupart des joueurs le montent entre 21 et 24 kg.');
+  t.push('<b>Tension</b> : 1 kg de moins donne un peu plus de puissance et de confort et un peu moins de contrôle. 1 kg de plus fait l\'inverse.');
+  t.push('<b>Lift</b> : ce qui compte, c\'est que les montants glissent et reviennent en place. Un polyester lisse ou profilé le fait mieux qu\'un multifilament.');
+  t.push('<b>Durée de vie</b> : un polyester perd sa tension et son effet en 15 à 20 heures de jeu, même s\'il ne casse pas.');
+  $('s-tips').innerHTML = t.map(x => '<li><span>' + x + '</span></li>').join('');
+}
+
+/* ---------- Réglages enregistrés ---------- */
+const clone = o => JSON.parse(JSON.stringify(o));
+const setupSig = o => JSON.stringify([o.base.key, o.base.m, o.base.b, o.base.sw, o.base.tw, o.base.sid, o.base.tension, sig(o.pieces)]);
+function renderSaves() {
+  const sv = S.saves || [], cur = sv.find(x => x.name === S.cur), mod = cur && setupSig(cur) !== setupSig(S);
+  $('sv-sel').innerHTML = '<option value="">' + (sv.length ? 'Réglage en cours' : 'Aucun réglage enregistré') + '</option>' + sv.map(x => '<option value="' + esc(x.name) + '"' + (x === cur ? ' selected' : '') + '>' + esc(x.name) + (x === cur && mod ? ' (modifié)' : '') + '</option>').join('');
+  $('sv-del').hidden = !cur;
+  $('sv-save').textContent = cur && mod ? 'Mettre à jour' : 'Enregistrer';
+}
+function bindSaves() {
+  $('sv-save').addEventListener('click', () => {
+    const name = (prompt('Nom de ce réglage (par exemple « Match » ou « Entraînement »)', S.cur || 'Réglage ' + ((S.saves || []).length + 1)) || '').trim();
+    if (!name) return;
+    S.saves = (S.saves || []).filter(x => x.name !== name);
+    S.saves.push({ name, base: clone(S.base), pieces: clone(S.pieces), goals: S.goals.slice(), at: Date.now() });
+    S.cur = name; render({ keepList: true });
+  });
+  $('sv-sel').addEventListener('change', e => {
+    const x = (S.saves || []).find(q => q.name === e.target.value);
+    if (!x) { S.cur = null; render({ keepList: true }); return; }
+    push(); S.base = clone(x.base); S.pieces = clone(x.pieces).map(p => Object.assign(p, { id: S.nid++ })); S.goals = x.goals.slice(); S.cur = x.name; S.sel = null;
+    rebuild(); fillRk(); render();
+  });
+  $('sv-del').addEventListener('click', () => {
+    if (!S.cur || !confirm('Supprimer le réglage « ' + S.cur + ' » ? (le réglage affiché reste en place)')) return;
+    S.saves = S.saves.filter(x => x.name !== S.cur); S.cur = null; render({ keepList: true });
+  });
+}
+
+/* ---------- Journal d'essai ---------- */
+const JR = [['spin', 'Lift'], ['stability', 'Stabilité'], ['power', 'Puissance'], ['control', 'Contrôle'], ['comfort', 'Confort du bras']];
+let jrBuilt = false;
+function shortSetup() { return S.cur || (S.pieces.length ? phrase(S.pieces) : 'sans plomb'); }
+function verdict(a, b) {
+  return JR.map(([k, l]) => {
+    const fd = a.notes[k] - b.notes[k], pd = a.pred[k] - b.pred[k];
+    if (Math.abs(pd) < 2 && Math.abs(fd) < 1) return null;
+    const st = Math.abs(pd) < 2 ? 'surp' : Math.abs(fd) < 1 ? 'miss' : fd * pd > 0 ? 'ok' : 'ko';
+    return { k, l, st, fd, pd };
+  }).filter(Boolean);
+}
+function renderJournal() {
+  if (!jrBuilt) { jrBuilt = true; $('jr-form').innerHTML = JR.map(([k, l]) => '<div class="r"><label for="jr-' + k + '">' + l + '</label><input type="range" min="0" max="10" step="1" value="5" id="jr-' + k + '" data-k="' + k + '"><span class="num pv" id="jrv-' + k + '">5</span></div>').join(''); }
+  $('jr-now').textContent = 'Réglage affiché : ' + shortSetup() + ' · ' + strOf().name.replace(/ \(.*\)/, '') + ' à ' + fr(S.base.tension || 23, 1) + ' kg';
+  const J = S.journal || [], word = { ok: 'conforme', ko: 'contraire au calcul', surp: 'tu sens une différence que le calcul ne prévoit pas', miss: 'le calcul prévoyait une différence que tu ne sens pas' };
+  let sum = '';
+  if (J.length >= 2) {
+    const b = J.slice(1).find(x => JSON.stringify(x.pred) !== JSON.stringify(J[0].pred));
+    if (b) {
+      const v = verdict(J[0], b), ok = v.filter(x => x.st === 'ok').length, ko = v.filter(x => x.st === 'ko').length;
+      sum = '<div class="res"><b>Dernière séance comparée à celle du ' + new Date(b.at).toLocaleDateString('fr-FR') + '</b>' +
+        (v.length ? '<div>Ton ressenti ' + (ko ? 'contredit le calcul sur ' + ko + ' critère' + (ko > 1 ? 's' : '') + ' et ' : '') + 'le confirme sur ' + ok + ' critère' + (ok > 1 ? 's' : '') + '.</div>' + v.map(x => '<div class="small"><span class="tagc ' + (x.st === 'ok' ? 'good' : x.st === 'ko' ? 'bad' : '') + '">' + x.l + '</span> ressenti ' + sg(x.fd, 0) + ', calcul ' + sg(x.pd, 0) + ' : ' + word[x.st] + '.</div>').join('') : '<div class="small">Ni le calcul ni ton ressenti ne voient de différence nette.</div>') +
+        (ko ? '<div class="small muted">Quand le ressenti contredit le calcul, fais-lui confiance : refais une séance pour confirmer, puis ajuste le plomb dans le sens de ce que tu ressens.</div>' : '') + '</div>';
+    } else sum = '<p class="muted small">Change de réglage (plomb, cordage ou tension) puis note une nouvelle séance : Sweet Spot comparera ton ressenti au calcul.</p>';
+  } else sum = '<p class="muted small">Note au moins deux séances avec des réglages différents pour voir si ton ressenti suit le calcul.</p>';
+  $('jr-sum').innerHTML = sum;
+  $('jr-list').innerHTML = J.slice(0, 12).map((x, i) => '<div class="jre"><div class="row" style="justify-content:space-between"><b>' + new Date(x.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + esc(x.setup) + '</b><button class="x" type="button" data-jdel="' + i + '" aria-label="Supprimer cette séance">×</button></div>' +
+    '<div class="small muted">' + (x.lead ? '+' + fr(x.lead, x.lead % 1 ? 1 : 0) + ' g de plomb' : 'sans plomb') + ' · ' + esc(x.str) + '</div><div class="chips2">' + JR.map(([k, l]) => '<span class="tagc">' + l + ' ' + x.notes[k] + '</span>').join('') + '</div>' + (x.com ? '<div class="small">« ' + esc(x.com) + ' »</div>' : '') + '</div>').join('');
+}
+function bindJournal() {
+  $('jr-form').addEventListener('input', e => { const k = e.target.dataset.k; if (k) $('jrv-' + k).textContent = e.target.value; });
+  $('jr-add').addEventListener('click', () => {
+    const notes = {}, pred = {}; JR.forEach(([k]) => { notes[k] = +$('jr-' + k).value; pred[k] = EV.i1[k]; });
+    S.journal = [{ at: Date.now(), setup: shortSetup(), lead: added(), str: strOf().name.replace(/ \(.*\)/, '') + ' ' + fr(S.base.tension || 23, 1) + ' kg', notes, pred, com: $('jr-com').value.trim() }].concat(S.journal || []).slice(0, 60);
+    $('jr-com').value = ''; renderJournal(); save();
+  });
+  $('jr-list').addEventListener('click', e => { const b = e.target.closest('[data-jdel]'); if (!b || !confirm('Supprimer cette séance ?')) return; S.journal.splice(+b.dataset.jdel, 1); renderJournal(); save(); });
+}
+
+/* ---------- Mode atelier ---------- */
+const AT = { i: 0, steps: [], done: {}, lock: null };
+function diagram(pc) {
+  const g = G, k = 230 / g.len, Y = x => 250 - x * k, X = y => 60 + y * k;
+  let hoop = ''; for (let i = 0; i <= 72; i++) { const q = C.hoopPt(g, i / 72 * Math.PI * 2); hoop += (i ? 'L' : 'M') + X(q.y).toFixed(1) + ' ' + Y(q.x).toFixed(1); }
+  const th = s => { let d = ''; for (let i = 0; i <= 20; i++) { const q = C.bez(g.th, i / 20); d += (i ? 'L' : 'M') + X(s * q.y).toFixed(1) + ' ' + Y(q.x).toFixed(1); } return d; };
+  const dots = pc ? C.piecePoints(pc, g).map(p => '<circle cx="' + X(p.y).toFixed(1) + '" cy="' + Y(p.x).toFixed(1) + '" r="7" class="dot"/>').join('') : '';
+  return '<svg viewBox="0 0 120 260" class="at-svg" aria-hidden="true"><path d="' + hoop + 'Z" class="fr"/><path d="' + th(1) + '" class="fr"/><path d="' + th(-1) + '" class="fr"/>' +
+    '<rect x="' + (60 - 1.7 * k) + '" y="' + Y(g.shaftTop) + '" width="' + (3.4 * k) + '" height="' + (g.shaftTop * k) + '" rx="2" class="sh"/>' + dots + '</svg>';
+}
+function atSteps() {
+  const st = [{ t: 'intro' }];
+  for (const pc of S.pieces) if (+pc.w > 0) st.push({ t: 'pc', pc });
+  st.push({ t: 'check' });
+  return st;
+}
+function renderAt() {
+  const s = AT.steps[AT.i], n = AT.steps.length, a = EV.all.after, z = EV.all.before, tape = S.tape || 2, cm = w => Math.round(w / tape * 10);
+  $('at-step').textContent = 'Étape ' + (AT.i + 1) + ' sur ' + n;
+  let h = '';
+  if (s.t === 'intro') {
+    h = '<h2>Avant de commencer</h2><ul class="tips"><li><span>Bande de plomb adhésive (12,7 mm), une balance de cuisine au 0,1 g, des ciseaux, du ruban adhésif.</span></li>' +
+      '<li><span>Retire le surgrip et pèse la raquette : environ <b>' + fr(z.M, 0) + ' g</b> attendus, cordée et sans plomb.</span></li>' +
+      '<li><span>Coupe toujours un peu moins que prévu, pèse, puis complète.</span></li></ul>' +
+      '<label class="lim"><span>Ta bande : <b id="at-tv">' + fr(tape, 1) + ' g</b> pour 10 cm (regarde l\'emballage ou pèse 10 cm)</span><input type="range" id="at-tape" min="0.5" max="5" step="0.1" value="' + tape + '"></label>' +
+      (n === 2 ? '<p class="warn">Aucun plomb dans ton réglage : règle d\'abord les curseurs.</p>' : '<p class="muted">' + (n - 2) + ' emplacement' + (n > 3 ? 's' : '') + ' à poser, ' + fr(added(), 1) + ' g en tout.</p>');
+  } else if (s.t === 'pc') {
+    const pc = s.pc, q = ZBY[pc.z], pair = C.isPair(pc, G);
+    h = '<div class="at-grid">' + diagram(pc) + '<div><div class="k">' + esc(q ? q.l : C.pieceLabel(pc, G)) + '</div><div class="big">' + fr(pc.w, pc.w % 1 ? 1 : 0) + ' g</div><div>' + (pair ? 'de chaque côté' : '&nbsp;') + '</div>' +
+      (q && q.z === 'cap' ? '' : '<div class="cm">≈ ' + cm(pc.w) + ' cm de bande' + (pair ? ' par côté' : '') + '</div>') + '</div></div>' +
+      '<p>' + (q ? 'Pose-le ' + q.how + '.' : 'Pose-le à l\'endroit marqué en orange.') + (pair ? ' Les deux côtés doivent être identiques.' : '') + '</p>' +
+      '<label class="switch"><input type="checkbox" id="at-done"' + (AT.done[AT.i] ? ' checked' : '') + '> C\'est posé</label>';
+  } else {
+    h = '<h2>Contrôle final</h2><div class="at-grid">' + diagram(null).replace('</svg>', '<line x1="8" x2="112" y1="' + (250 - a.B * 230 / G.len).toFixed(1) + '" y2="' + (250 - a.B * 230 / G.len).toFixed(1) + '" class="bl"/></svg>') +
+      '<div><div class="k">Masse sans surgrip</div><div class="big">' + fr(a.M, 0) + ' g</div><div class="small muted">avec un surgrip : 5 à 7 g de plus</div><div class="k" style="margin-top:12px">Équilibre</div><div class="big">' + fr(a.B, 1) + ' cm</div><div class="small muted">depuis le bout du manche</div></div></div>' +
+      '<p>Pose la raquette en travers d\'une règle ou d\'un manche à balai : elle doit tenir en équilibre à <b>' + fr(a.B, 1) + ' cm</b> du bout du manche. Si elle penche côté tête, ajoute un peu de plomb au manche ; côté manche, enlève-en.</p>' +
+      '<p class="muted small">Joue deux séances avant de juger, puis note ton ressenti dans le journal d\'essai (onglet Profil).</p>';
+  }
+  $('at-body').innerHTML = h;
+  $('at-prev').disabled = AT.i === 0; $('at-next').textContent = AT.i === n - 1 ? 'Terminé' : 'Suivant';
+}
+function openAt() {
+  AT.steps = atSteps(); AT.i = 0; AT.done = {}; $('atelier').hidden = false; document.body.classList.add('noscroll'); renderAt();
+  try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { AT.lock = l; }).catch(() => {}); } catch (e) {}
+}
+function closeAt() { $('atelier').hidden = true; document.body.classList.remove('noscroll'); try { AT.lock && AT.lock.release(); } catch (e) {} AT.lock = null; }
+function bindAt() {
+  $('atelier-open').addEventListener('click', openAt);
+  $('at-close').addEventListener('click', closeAt);
+  $('at-prev').addEventListener('click', () => { if (AT.i > 0) { AT.i--; renderAt(); } });
+  $('at-next').addEventListener('click', () => { if (AT.i < AT.steps.length - 1) { AT.i++; renderAt(); } else closeAt(); });
+  $('at-body').addEventListener('input', e => {
+    if (e.target.id === 'at-tape') { S.tape = +e.target.value; $('at-tv').textContent = fr(S.tape, 1) + ' g'; save(); }
+    if (e.target.id === 'at-done') AT.done[AT.i] = e.target.checked;
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('atelier').hidden) closeAt(); });
+}
+
 /* ---------- Explications au survol (ou au toucher) ---------- */
 const HELP = {
   'Masse': 'Le poids de la raquette cordée, plomb compris, sans surgrip. Plus lourde : plus stable et la balle part plus lourde, mais plus fatigante.',
@@ -808,6 +967,7 @@ function start(data) {
   if (S.ui !== 2) { S.ui = 2; S.tab = 'lead'; const old = S.pieces; S.pieces = []; addPcs(old); }
   if (!Array.isArray(S.goals)) S.goals = ['stability', 'weight', 'spin'];
   if (!S.gmax) S.gmax = 8;
+  if (!S.base.sid) { S.base.sid = /black code/i.test(S.base.str || '') ? 'blackcode' : 'poly125'; S.base.tension = S.base.tension || 23; }
   G = geomOf(S.base, lenCm());
   if (S3) {
     try { gl = S3.init($('stage'), { onHover, onPlace, onSelect, onDemo, onAuto }); } catch (e) { gl = false; }
@@ -816,7 +976,7 @@ function start(data) {
   else { S3.setAuto(S.auto); rebuild(); }
   $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); S.map = 'none'; $('sym').checked = S.sym;
   $('ver').textContent = 'v' + VERSION; $('ver-note').textContent = 'Sweet Spot version ' + VERSION + ' · ' + VDATE;
-  bind(); bindMine(); bindHelp(); fillRk(); compute();
+  bind(); bindMine(); bindHelp(); bindSaves(); bindJournal(); bindAt(); bindStr(); fillRk(); compute();
   if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
   selectTab(S.tab || 'lead');
   render();

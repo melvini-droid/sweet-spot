@@ -147,11 +147,20 @@ function solveLead(m0, b0, sw0, t, xs) {
    Vitesse de balle : v = eA·v_in + (1 + eA)·v_raquette. La vitesse de tête baisse avec l'inertie (exposant −0,25).
    Puissance : vitesse de balle à vitesse de raquette égale (fhSame) ; le coût en vitesse de tête est compté dans maniabilité et lift.
    Torsion après un impact décentré : ω ∝ (1 + e)·μ·y / TW, μ = masse réduite balle-raquette. */
+/* ---------- Cordage ----------
+   Tendances par famille (pas des mesures) : raideur du tamis sb et capacité d'effet ss, 1 = co-polyester rond 1,25 mm à 23 kg.
+   Plus de tension ou un cordage plus épais : tamis plus raide ; un cordage profilé ou plus fin : un peu plus d'effet. */
+const STR_MAT = { poly: { st: 1, sp: 1 }, multi: { st: 0.8, sp: 0.85 }, gut: { st: 0.72, sp: 0.93 }, synth: { st: 0.88, sp: 0.85 }, hybrid: { st: 0.84, sp: 0.97 } };
+function stringFx(o) {
+  if (!o) return { sb: 1, ss: 1 };
+  const m = STR_MAT[o.mat] || STR_MAT.poly, T = o.tension || 23, gg = o.gauge || 1.25;
+  return { sb: m.st * (T / 23) ** 0.7 * (gg / 1.25) ** 0.8, ss: m.sp * (o.shaped ? 1.08 : 1) * (1.25 / gg) ** 0.6 * (23 / T) ** 0.25 };
+}
 function patternOpen(mains, crosses) { return (16 * 19) / (mains * crosses); }
 function dyn(st, g, spec, vRef) {
   if (g.o) g = g.o;
   const M = st.M / 1000;
-  const e0 = 0.845 + 0.0012 * (spec.ra - 65) + 0.03 * (patternOpen(spec.mains, spec.crosses) - 1);
+  const e0 = 0.845 + 0.0012 * (spec.ra - 65) + 0.03 * (patternOpen(spec.mains, spec.crosses) - 1) + 0.025 * (1 - (spec.sb || 1));
   const me = (x, y) => 1 / (1 / M + (x - st.B) ** 2 / st.RW + y * y / st.TW);
   const rr = (x, y) => (Math.abs((x - g.xc) / g.a) ** g.n + Math.abs(y / g.b) ** g.n) ** (1 / g.n);
   const es = (x, y) => e0 * (1 - 0.3 * Math.min(1, rr(x, y)) ** 2.4);
@@ -176,9 +185,9 @@ function dyn(st, g, spec, vRef) {
 /* ---------- Indices de jeu (0 à 100, 50 = moyenne du catalogue) ---------- */
 /* Critères de jeu, dans l'ordre où l'interface les propose comme objectifs */
 const AXES = [['power', 'Puissance'], ['control', 'Précision'], ['stability', 'Stabilité'], ['weight', 'Poids de balle'], ['spin', 'Lift'], ['maneuver', 'Maniabilité'], ['comfort', 'Confort'], ['volley', 'Volée'], ['forgive', 'Tolérance']];
-const SCALE = { ball: 4, vol: 2.5, stab: 0.04, sweet: 30, sw: 15, m: 10, tw: 0.7, ra: 4, head: 3, dense: 40, hl: 3, hs: 0.015, cop: 3, me: 5 };
+const SCALE = { ball: 4, vol: 2.5, stab: 0.04, sweet: 30, sw: 15, m: 10, tw: 0.7, ra: 4, head: 3, dense: 40, hl: 3, hs: 0.015, cop: 3, me: 5, sb: 0.3, ss: 0.35 };
 function features(st, dy, spec) {
-  return { ball: dy.fhSame, vol: dy.vol, stab: dy.stab, sweet: dy.sweet, sw: st.SW, m: st.M, tw: st.TW, ra: spec.ra, head: spec.head, dense: spec.mains * spec.crosses, hl: st.pts, hs: dy.hs, cop: Math.abs(dy.copGap), me: dy.meC * 1000 };
+  return { ball: dy.fhSame, vol: dy.vol, stab: dy.stab, sweet: dy.sweet, sw: st.SW, m: st.M, tw: st.TW, ra: spec.ra, head: spec.head, dense: spec.mains * spec.crosses, hl: st.pts, hs: dy.hs, cop: Math.abs(dy.copGap), me: dy.meC * 1000, sb: spec.sb || 1, ss: spec.ss || 1 };
 }
 /* Pondérations recoupées en décembre 2026 avec les notes labo d'Extreme Tennis (16 raquettes, corrélation de rang) :
    puissance 0,85 · stabilité 0,88 · contrôle 0,76 · maniabilité 0,67 · tolérance 0,60 ; confort et spin divergent (leur confort se mesure aux vibrations).
@@ -187,15 +196,15 @@ function composite(f, mf) {
   const z = {}; for (const k in SCALE) z[k] = (f[k] - mf[k]) / SCALE[k];
   const t = v => v;
   return {
-    power: t(0.8 * z.ball + 0.25 * z.sweet + 0.15 * z.head),
-    control: t(0.4 * z.dense - 0.35 * z.head + 0.25 * z.stab + 0.15 * z.m - 0.25 * z.ball - 0.15 * z.ra),
+    power: t(0.8 * z.ball + 0.25 * z.sweet + 0.15 * z.head - 0.2 * z.sb),
+    control: t(0.4 * z.dense - 0.35 * z.head + 0.25 * z.stab + 0.15 * z.m - 0.25 * z.ball - 0.15 * z.ra + 0.35 * z.sb),
     stability: t(0.45 * z.tw + 0.3 * z.m + 0.25 * z.sw + 0.25 * z.stab + 0.25 * z.ra),
     weight: t(0.45 * z.sw + 0.3 * z.me + 0.15 * z.m),
-    spin: t(0.55 * z.hs - 0.5 * z.dense + 0.2 * z.head),
+    spin: t(0.55 * z.hs - 0.5 * z.dense + 0.2 * z.head + 0.5 * z.ss),
     maneuver: t(-0.75 * z.sw - 0.2 * z.m + 0.2 * z.hl),
-    comfort: t(0.35 * z.m - 0.5 * z.ra + 0.25 * z.stab - 0.3 * z.cop + 0.1 * z.sweet),
+    comfort: t(0.35 * z.m - 0.5 * z.ra + 0.25 * z.stab - 0.3 * z.cop + 0.1 * z.sweet - 0.45 * z.sb),
     volley: t(0.35 * z.vol + 0.35 * z.stab + 0.25 * z.tw - 0.3 * z.sw + 0.15 * z.hl),
-    forgive: t(0.45 * z.sweet + 0.25 * z.stab + 0.45 * z.tw)
+    forgive: t(0.45 * z.sweet + 0.25 * z.stab + 0.45 * z.tw - 0.1 * z.sb)
   };
 }
 /* Étalonnage sur le catalogue : 50 = moyenne des raquettes, un écart-type du catalogue ≈ 15 points.
@@ -314,6 +323,6 @@ function matchRacket(base, g, target) {
   return solveLead(base.m, base.b, base.sw, { sw: target.sw, bal: target.b, mass: target.m }, xs);
 }
 
-const api = { SHAPES, hoopPt, hoopAngle, seHalf, composite, calibrate, IDX_K, PIVOT, LEN, PT_CM, IN2, BALL, SWEET, clamp, balancePoints, geom, bez, bezD, piecePos, isPair, piecePoints, clockLabel, pieceLabel, snap, stateOf, computeAll, stringUp, perGram, solveLead, patternOpen, dyn, AXES, SCALE, features, indices, LEVELS, levelInfo, needs, profileOf, fitScore, evaluate, optimize, optimizeGoals, matchRacket };
+const api = { STR_MAT, stringFx, SHAPES, hoopPt, hoopAngle, seHalf, composite, calibrate, IDX_K, PIVOT, LEN, PT_CM, IN2, BALL, SWEET, clamp, balancePoints, geom, bez, bezD, piecePos, isPair, piecePoints, clockLabel, pieceLabel, snap, stateOf, computeAll, stringUp, perGram, solveLead, patternOpen, dyn, AXES, SCALE, features, indices, LEVELS, levelInfo, needs, profileOf, fitScore, evaluate, optimize, optimizeGoals, matchRacket };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

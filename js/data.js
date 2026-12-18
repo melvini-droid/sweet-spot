@@ -118,6 +118,24 @@ const XT = {
   'dunlop-fx500-25': {"sw": 292, "tw": 16.5, "ra": 69, "pt": 20.2, "pw": 88, "ct": 60, "cf": 58, "sp": 76, "tl": 71, "mn": 62, "st": 83, "url": "https://www.extreme-tennis.fr/fr/dunlop-fx/22359-raquette-dunlop-fx-500-2026-300g.html"},
   'prince-ripcord100-300': {"sw": 304, "tw": 15.9, "ra": 68, "pt": 22.2, "pw": 91, "ct": 61, "cf": 65, "sp": 82, "tl": 70, "mn": 58, "st": 84, "url": "https://www.extreme-tennis.fr/fr/raquettes-prince-ripcord/21362-raquette-prince-ripcord-100-300g.html"}
 };
-const api = { XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
+/* Cordages : matière, diamètre (mm), profil (shaped : section profilée), couleur pour la 3D, masse posée estimée (g).
+   Seules la matière, le diamètre et la forme sont des faits ; les effets viennent des tendances par famille (core.stringFx). */
+const STRING_LIST = [
+  { id: 'poly125', name: 'Polyester rond 1,25 (référence)', mat: 'poly', gauge: 1.25, shaped: false, color: '#d9d9d2', sm: 17 },
+  { id: 'blackcode', name: 'Tecnifibre Black Code 1,25', mat: 'poly', gauge: 1.25, shaped: true, color: '#1f2024', sm: 17 },
+  { id: 'rpmblast', name: 'Babolat RPM Blast 1,25', mat: 'poly', gauge: 1.25, shaped: true, color: '#26282c', sm: 17 },
+  { id: 'hyperg', name: 'Solinco Hyper-G 1,25', mat: 'poly', gauge: 1.25, shaped: true, color: '#2fb34a', sm: 17 },
+  { id: 'lynxtour', name: 'Head Lynx Tour 1,25', mat: 'poly', gauge: 1.25, shaped: true, color: '#cfc6a6', sm: 17 },
+  { id: 'alupower', name: 'Luxilon ALU Power 1,25', mat: 'poly', gauge: 1.25, shaped: false, color: '#b9bec4', sm: 17 },
+  { id: 'polytourpro', name: 'Yonex Poly Tour Pro 1,25', mat: 'poly', gauge: 1.25, shaped: false, color: '#efe04a', sm: 17 },
+  { id: 'poly120', name: 'Polyester profilé fin 1,20', mat: 'poly', gauge: 1.2, shaped: true, color: '#3a3d44', sm: 16 },
+  { id: 'xone', name: 'Tecnifibre X-One Biphase 1,30', mat: 'multi', gauge: 1.3, shaped: false, color: '#efe6cf', sm: 17.5 },
+  { id: 'nxt', name: 'Wilson NXT 1,30', mat: 'multi', gauge: 1.3, shaped: false, color: '#efe6cf', sm: 17.5 },
+  { id: 'touchvs', name: 'Babolat Touch VS 1,30 (boyau naturel)', mat: 'gut', gauge: 1.3, shaped: false, color: '#e9d9a8', sm: 18 },
+  { id: 'synth', name: 'Boyau synthétique 1,30', mat: 'synth', gauge: 1.3, shaped: false, color: '#f4f4f0', sm: 17.5 },
+  { id: 'hybrid', name: 'Hybride : boyau en montants, polyester en travers', mat: 'hybrid', gauge: 1.27, shaped: false, color: '#e9d9a8', sm: 17.5 }
+];
+const MAT_LABEL = { poly: 'polyester', multi: 'multifilament', gut: 'boyau naturel', synth: 'boyau synthétique', hybrid: 'hybride' };
+const api = { STRING_LIST, MAT_LABEL, XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Data = api;
 })(typeof self !== 'undefined' ? self : this);

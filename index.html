@@ -156,7 +156,7 @@ details.more.sm summary{font-size:15px;min-height:36px;color:var(--muted)}
 /* ---- Panneau ---- */
 .panel{background:var(--panel);color:var(--ink)}
 @media (max-width:979px){.panel{border-radius:28px 28px 0 0;margin-top:-24px;position:relative;z-index:6}}
-.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:14px 16px 10px;background:var(--panel)}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:14px 16px 10px;background:var(--panel)}
 .tabs::before{content:"";position:absolute;inset:14px 16px 10px;border-radius:999px;background:var(--soft);z-index:-1}
 .tabs button{min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-weight:600;font-size:15px;cursor:pointer}
 .tabs button[aria-selected=true]{background:var(--ink);color:var(--panel)}
@@ -355,6 +355,33 @@ details.more>*+*{margin-top:10px}
 .gbar .gl{margin-right:4px}
 .gbar .gl b{font-size:20px}
 @media(max-width:420px){.zr{grid-template-columns:78px minmax(0,1fr) 58px;column-gap:8px;padding:6px 8px}.mr{grid-template-columns:86px repeat(5,minmax(0,1fr))}.lims{grid-template-columns:1fr}}
+/* Réglages enregistrés, journal, mode atelier */
+.saves{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
+.saves .f{flex:1 1 200px}
+.jr{display:grid;gap:10px}
+.jre{background:var(--soft);border-radius:18px;padding:12px 14px;display:grid;gap:6px}
+.jre .x{width:36px;height:36px;border:0;background:transparent;color:var(--muted);font-size:20px;cursor:pointer}
+.res .tagc{margin-right:4px}
+body.noscroll{overflow:hidden}
+.atelier{position:fixed;inset:0;z-index:60;background:rgba(28,12,6,.55);display:grid;place-items:center;padding:16px}
+.at-in{background:var(--panel);color:var(--ink);border-radius:28px;width:min(620px,100%);max-height:100%;display:grid;grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden;box-shadow:0 30px 70px rgba(0,0,0,.35)}
+.at-in header{display:flex;align-items:center;gap:12px;padding:16px 20px;border-bottom:1px solid var(--line)}
+.at-in header b{font:800 20px var(--title);flex:1}
+.at-body{padding:20px;overflow:auto;display:grid;gap:14px;font-size:16px}
+.at-body h2{font-size:26px}
+.at-in footer{display:flex;justify-content:space-between;gap:10px;padding:14px 20px;border-top:1px solid var(--line)}
+.at-grid{display:grid;grid-template-columns:150px minmax(0,1fr);gap:18px;align-items:center}
+.at-grid .k{font-weight:600;color:var(--accent)}
+.at-grid .big{font:800 56px/1 var(--title);letter-spacing:-.03em}
+.at-grid .cm{font:700 20px var(--title);margin-top:8px}
+.at-svg{width:150px;height:auto}
+.at-svg .fr{fill:none;stroke:var(--ink);stroke-width:3.2;stroke-linejoin:round}
+.at-svg .sh{fill:var(--ink)}
+.at-svg .dot{fill:var(--accent);stroke:var(--panel);stroke-width:2}
+.at-svg .bl{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:5 4}
+@media(max-width:480px){.at-grid{grid-template-columns:110px minmax(0,1fr)}.at-svg{width:110px}.at-grid .big{font-size:44px}.atelier{padding:0}.at-in{border-radius:0;height:100%}}
+.tabs button{font-size:14px;padding:0 4px}
+@media(max-width:420px){.tabs{gap:2px;padding:12px 8px 8px}.tabs::before{inset:12px 8px 8px}.tabs button{font-size:12.5px;padding:0 2px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
 </style>
 </head>
@@ -410,6 +437,7 @@ details.more>*+*{margin-top:10px}
     <aside class="panel">
       <nav class="tabs" role="tablist" aria-label="Sections">
         <button role="tab" id="tab-lead" aria-selected="true" aria-controls="p-lead">Réglage</button>
+        <button role="tab" id="tab-str" aria-selected="false" aria-controls="p-str">Cordage</button>
         <button role="tab" id="tab-cmp" aria-selected="false" aria-controls="p-cmp">Comparer</button>
         <button role="tab" id="tab-game" aria-selected="false" aria-controls="p-game">Profil</button>
         <button role="tab" id="tab-rk" aria-selected="false" aria-controls="p-rk">Raquette</button>
@@ -426,6 +454,7 @@ details.more>*+*{margin-top:10px}
           </div>
           <div class="row"><button class="btn pri" type="button" id="w-ok">C'est parti</button><span class="muted small">Ensuite : tes objectifs ci-dessous, ton profil sur 10 dans l'onglet Profil.</span></div>
         </section>
+        <div class="saves"><label class="f">Mes réglages<select class="in" id="sv-sel"></select></label><button class="btn sm" type="button" id="sv-save">Enregistrer</button><button class="btn sm" type="button" id="sv-del" hidden>Supprimer</button></div>
         <section class="sec">
           <header><h2>1. Ce que je veux</h2><p class="muted small">Touche un ou plusieurs effets : Sweet Spot te dit où poser le plomb.</p></header>
           <div class="goals" id="goals" role="group" aria-label="Objectifs"></div>
@@ -438,7 +467,7 @@ details.more>*+*{margin-top:10px}
           </details>
         </section>
         <section class="sec">
-          <header><h2>2. Mes plombs</h2><span class="small muted"><span class="num tot" id="tot">0 g</span> <button class="btn link sm" type="button" id="clear">Tout remettre à 0</button></span><p class="muted small">Glisse un curseur et regarde la raquette et les chiffres bouger. « ×2 » : même poids de chaque côté.</p></header>
+          <header><h2>2. Mes plombs</h2><span class="small muted"><span class="num tot" id="tot">0 g</span> <button class="btn link sm" type="button" id="clear">Tout remettre à 0</button> <button class="btn pri sm" type="button" id="atelier-open">Mode atelier</button></span><p class="muted small">Glisse un curseur et regarde la raquette et les chiffres bouger. « ×2 » : même poids de chaque côté.</p></header>
           <div class="zones" id="zones"></div>
           <div id="pieces" class="sec"></div>
         </section>
@@ -475,6 +504,17 @@ details.more>*+*{margin-top:10px}
             <div class="prof" id="prof"></div>
           </div>
         </section>
+        <section class="sec" id="jr-sec">
+          <header><h2>Journal d'essai</h2><p class="muted small">Après une séance, note ton ressenti. Sweet Spot le compare à ce que le calcul prévoyait quand tu changes de réglage.</p></header>
+          <div class="card sec">
+            <p class="small" id="jr-now"></p>
+            <div class="prof" id="jr-form"></div>
+            <input class="in" id="jr-com" type="text" placeholder="Commentaire (facultatif)">
+            <div class="row"><button class="btn pri" type="button" id="jr-add">Ajouter cette séance</button></div>
+          </div>
+          <div id="jr-sum"></div>
+          <div id="jr-list" class="jr"></div>
+        </section>
         <section class="sec">
           <header><h2>Analyse du réglage affiché</h2><p class="muted small">La raquette telle qu'elle est en 3D, plomb compris, comparée à la raquette nue.</p></header>
           <div class="fitbox">
@@ -495,6 +535,24 @@ details.more>*+*{margin-top:10px}
         <section class="sec">
           <header><h2>Swingweight et profil</h2><p class="muted small" id="swg-sub"></p></header>
           <div class="swg" id="swg"></div>
+        </section>
+      </div>
+
+      <!-- Cordage -->
+      <div class="pane" id="p-str" role="tabpanel" aria-labelledby="tab-str" hidden>
+        <section class="sec">
+          <header><h2>Mon cordage</h2><p class="muted small">Choisis ton cordage et ta tension : l'effet s'ajoute à celui du plomb, sur la raquette 3D et dans tous les chiffres.</p></header>
+          <label class="f">Cordage<select class="in" id="s-str"></select></label>
+          <label class="lim"><span>Tension <b id="s-t-v">23 kg</b></span><input type="range" id="s-t" min="18" max="30" step="0.5"></label>
+          <p class="note" id="s-info"></p>
+        </section>
+        <section class="sec">
+          <header><h2>Ce que ça change</h2><p class="muted small">Barre : avec ce cordage. Trait : avec un polyester rond 1,25 mm à 23 kg, la référence. Ce sont des tendances par type de cordage, pas des mesures.</p></header>
+          <div class="idx" id="s-imp"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Conseils</h2></header>
+          <ul class="tips" id="s-tips"></ul>
         </section>
       </div>
 
@@ -575,6 +633,13 @@ details.more>*+*{margin-top:10px}
         </section>
       </div>
     </aside>
+  </div>
+</div>
+<div class="atelier" id="atelier" hidden role="dialog" aria-modal="true" aria-labelledby="at-title">
+  <div class="at-in">
+    <header><b id="at-title">Mode atelier</b><span class="muted small" id="at-step"></span><button class="btn sm" type="button" id="at-close">Fermer</button></header>
+    <div class="at-body" id="at-body"></div>
+    <footer><button class="btn" type="button" id="at-prev">Précédent</button><button class="btn pri" type="button" id="at-next">Suivant</button></footer>
   </div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
