@@ -63,7 +63,8 @@ const STRINGS = 16;   // masse d'un cordage 16×19 posé, en grammes
    stripe : liseré de la gorge ; rim : rainure des œillets ; edge : bords du haut du tamis ; bumper, cap : protège-tête et capuchon ; ring : bague du capuchon. */
 const P = (top, low, throat, stripe, ring, x) => Object.assign({ top, hoop: top, low, throat, stripe, ring }, x || {});
 const PAINTS = {
-  'head-speed-mp-24': P('#18191c', '#18191c', '#18191c', '#f2f2ee', '#f2f2ee', { edge: '#f2f2ee', rim: '#0e0f11' }),
+  // Speed MP 2024 : finition monochrome noir et blanc (tamis noir liseré de blanc, gorge blanche)
+  'head-speed-mp-24': P('#141518', '#141518', '#f2f2ee', '#141518', '#f2f2ee', { edge: '#f2f2ee', rim: '#0e0f11', cap: '#141518' }),
   'head-speed-mp-26': P('#f4f4f0', '#f4f4f0', '#1a1b1e', '#f4f4f0', '#1a1b1e'),
   'head-extreme-mp-26': P('#f3d81c', '#f3d81c', '#1a1a1a', '#f3d81c', '#f3d81c'),
   'head-radical-mp-25': P('#f07a1f', '#1d2a44', '#1d2a44', '#f07a1f', '#f07a1f'),

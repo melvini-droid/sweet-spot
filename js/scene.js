@@ -71,7 +71,7 @@ function buildRacket(spec, paintKey) {
   // Tamis : section arrondie avec rainure extérieure (bande d'œillets sombre). Peinture : haut (top) et bas (low) du tamis.
   const hoopP = []; for (let i = 0; i < 300; i++) hoopP.push(hp(i / 300 * Math.PI * 2));
   const lowH = u => u > 0.29 && u < 0.71;
-  add(sweep(hoopP, true, () => g.rw, () => g.rd, (u, cx, cz) => (cx > 0.5 && Math.abs(cz) < 0.62 ? P.rim : Math.abs(cz) > 0.9 && P.edge && !lowH(u) ? P.edge : lowH(u) ? (P.low || P.hoop) : P.hoop), 0.2));
+  add(sweep(hoopP, true, () => g.rw, () => g.rd, (u, cx, cz) => (cx > 0.5 && Math.abs(cz) < 0.62 ? P.rim : P.edge && cx > 0.2 && Math.abs(cz) < 0.84 ? P.edge : lowH(u) ? (P.low || P.hoop) : P.hoop), 0.2));
   // Protège-tête de 10h à 2h
   add(sweep(hoopAt(-40, 40), false, u => g.rw + 0.14 * Math.sin(Math.PI * u) ** 0.3, u => g.rd * 0.68 + 0.12 * Math.sin(Math.PI * u) ** 0.3, () => P.bumper), matte);
   // Branches de la gorge, plus épaisses près du manche
@@ -269,7 +269,9 @@ function place(el, obj, local, show) {
   if (!show) { el.style.opacity = 0; return; }
   tmpV.copy(local); obj.localToWorld(tmpV); tmpV.project(cam);
   if (tmpV.z > 1) { el.style.opacity = 0; return; }
-  el.style.opacity = 1; el.style.left = ((tmpV.x + 1) / 2 * W).toFixed(1) + 'px'; el.style.top = ((1 - tmpV.y) / 2 * H).toFixed(1) + 'px';
+  // Étiquettes à droite du point : on les garde à gauche du panneau de réglages
+  const px = (tmpV.x + 1) / 2 * W, lim = W - RES.right - 16 - (el.classList.contains('tw') ? 0 : el.offsetWidth);
+  el.style.opacity = 1; el.style.left = Math.min(px, lim).toFixed(1) + 'px'; el.style.top = ((1 - tmpV.y) / 2 * H).toFixed(1) + 'px';
 }
 
 /* ---------- Démo : impact décentré ---------- */
@@ -321,7 +323,9 @@ const RES = { top: 64, bot: 160, right: 0 };
 function measure() {
   const d = host.querySelector('.dock'), h = host.querySelector('.s-head');
   if (d) { RES.bot = d.offsetHeight + 6; host.style.setProperty('--dockh', d.offsetHeight + 'px'); }
-  RES.right = parseFloat(getComputedStyle(host).getPropertyValue('--pr')) || 0;
+  // Place prise par le panneau flottant (ordinateur) : on la mesure directement
+  const pn = document.querySelector('.panel');
+  RES.right = pn && getComputedStyle(pn).position === 'absolute' ? Math.max(0, host.getBoundingClientRect().right - pn.getBoundingClientRect().left + 16) : 0;
   RES.top = h && W < 640 ? Math.min(96, h.offsetHeight - 10) : 56;
 }
 function fit() {

@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.3.1', VDATE = '18 décembre 2026';
+const VERSION = '2.4.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -16,7 +16,7 @@ const ZS = [
   { z: 'side', l: '3h + 9h', track: 'hoop', p: 90, pair: true, max: 5, how: 'à l\'intérieur du cadre, face au cordage, là où le tamis est le plus large' },
   { z: 'throat', l: 'Gorge', track: 'throat', p: 0.5, pair: true, max: 5, how: 'sur les deux branches de la gorge, à mi-hauteur' },
   { z: 'grip', l: 'Manche', track: 'axis', p: 8, pair: false, max: 20, how: 'sous le grip (retire-le, pas seulement le surgrip), enroulé autour du manche et centré à 8 cm du bout' },
-  { z: 'cap', l: 'Capuchon', track: 'axis', p: 1, pair: false, max: 20, how: 'dans le capuchon du manche' }
+  { z: 'cap', l: 'Capuchon', hide: true, track: 'axis', p: 1, pair: false, max: 20, how: 'dans le capuchon du manche' }
 ];
 const ZBY = Object.fromEntries(ZS.map(q => [q.z, q]));
 const AXL = Object.fromEntries(C.AXES);
@@ -108,7 +108,7 @@ function renderStage() {
   $('rk-name').textContent = b.name;
   $('rk-sub').textContent = [b.year, b.mains + '×' + b.crosses, Math.round(b.head * C.IN2) + ' cm²', b.uns ? fr(b.m, 0) + ' g non cordée, ' + fr(z.M, 0) + ' g cordée' : fr(b.m, 0) + ' g cordée'].filter(Boolean).join(' · ');
   $('rk-chip').lastElementChild.textContent = tot > 0 ? '+' + fr(tot, 1) + ' g de plomb · ' + n + (n > 1 ? ' bandes' : ' bande') : 'Aucun plomb';
-  const cell = (l, v, u, d, dd, extra) => '<div><div class="l">' + l + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="d' + (Math.abs(d) < 0.5 * 10 ** -dd ? ' z' : '') + '">' + (Math.abs(d) < 0.5 * 10 ** -dd ? (extra || 'origine') : sg(d, dd) + (extra ? ' · ' + extra : '')) + '</div></div>';
+  const cell = (l, v, u, d, dd, extra) => '<div data-help="' + l + '"><div class="l">' + l + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="d' + (Math.abs(d) < 0.5 * 10 ** -dd ? ' z' : '') + '">' + (Math.abs(d) < 0.5 * 10 ** -dd ? (extra || 'origine') : sg(d, dd) + (extra ? ' · ' + extra : '')) + '</div></div>';
   const pts = a.pts, pl = Math.abs(pts) < 0.05 ? 'neutre' : fr(Math.abs(pts), 1) + (Math.abs(a.B - z.B) < 0.005 ? ' pts' : '') + (pts > 0 ? ' HL' : ' HH');
   $('hud').innerHTML =
     cell('Masse', fr(a.M, 1), 'g', a.M - z.M, 1) +
@@ -252,7 +252,7 @@ function renderZones() {
     const row = $('zr-' + q.z); if (!row) continue;
     const pc = zp(q.z), w = pc ? +pc.w : 0, inp = row.querySelector('input');
     if (+inp.value !== w) inp.value = w;
-    row.classList.toggle('on', w > 0); row.classList.toggle('sel', !!pc && pc.id === S.sel);
+    row.classList.toggle('on', w > 0); row.classList.toggle('sel', !!pc && pc.id === S.sel); row.hidden = !!q.hide && !pc;
     $('zv-' + q.z).innerHTML = '<b class="num">' + fr(w, w % 1 ? 1 : 0) + '</b> g' + (q.pair ? '<small> ×2</small>' : '');
     let t;
     if (pc) { const r = C.computeAll(b, C.piecePoints(pc, G)); t = [Math.abs(r.dSW) < 0.05 ? 'SW inchangé' : 'SW <b>' + sg(r.dSW, 1) + '</b>', Math.abs(r.dTW) < 0.005 ? '' : 'TW <b>' + sg(r.dTW, 2) + '</b>', 'équilibre <b>' + sg((r.after.B - r.before.B) * 10, 0) + ' mm</b>'].filter(Boolean).join(' · '); }
@@ -640,9 +640,6 @@ function bind() {
   $('auto').addEventListener('click', () => { S.auto = !S.auto; if (gl) S3.setAuto(S.auto); $('auto').setAttribute('aria-pressed', String(S.auto)); save(); });
   $('t-heat').addEventListener('click', () => { S.heat = !S.heat; $('t-heat').setAttribute('aria-pressed', String(S.heat)); render({ keepList: true }); });
   $('t-marks').addEventListener('click', () => { S.marks = !S.marks; $('t-marks').setAttribute('aria-pressed', String(S.marks)); render({ keepList: true }); });
-  $('t-map').addEventListener('change', e => { S.map = e.target.value; render({ keepList: true }); });
-  $('d-twist').addEventListener('click', () => gl && demoTwist());
-  $('d-swing').addEventListener('click', () => gl && demoSwing());
   $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo);
   document.addEventListener('keydown', e => {
     if (!(e.ctrlKey || e.metaKey) || e.target.matches('input[type=number],input[type=text]')) return;
@@ -749,6 +746,44 @@ function bindMine() {
   });
 }
 
+/* ---------- Explications au survol (ou au toucher) ---------- */
+const HELP = {
+  'Masse': 'Le poids de la raquette cordée, plomb compris, sans surgrip. Plus lourde : plus stable et la balle part plus lourde, mais plus fatigante.',
+  'Équilibre': 'Le point où la raquette tient en équilibre sur un doigt, mesuré depuis le bout du manche. Plus il est haut, plus elle est lourde en tête. « pts HL » : points tête légère (1 point = 3,2 mm sous le milieu de la raquette).',
+  'Swingweight': 'La difficulté à faire tourner la raquette pendant le geste, autour d\'un axe à 10 cm du bout du manche. Plus haut : balle plus lourde et plus de stabilité, mais geste plus lent. Le plomb en tête le fait monter vite, celui au manche presque pas.',
+  'Twistweight': 'La résistance de la raquette à pivoter sur son manche quand tu frappes hors du centre. Plus haut : elle tourne moins dans la main sur les balles mal centrées. Le plomb à 3h et 9h est le plus efficace pour l\'augmenter.',
+  'Recoil': 'La résistance de la raquette à reculer dans ta main au moment de l\'impact (inertie autour de son centre de gravité). Plus haut : plus stable et plus confortable sur les balles lourdes.',
+  'cg': ['Équilibre', 'Le point où la raquette tient en équilibre sur un doigt. Le petit point blanc montre où il était avant ton plomb.'],
+  'cop': ['Centre de percussion', 'Le point du tamis où l\'impact ne secoue presque pas ta main : la frappe y est pleine et confortable. Plus il est près de l\'endroit où tu frappes d\'habitude (un peu sous le centre du tamis), mieux c\'est.'],
+  'sw': ['Axe du swingweight', 'Pendant le geste, la raquette tourne autour de cet axe, à 10 cm du bout du manche. Le swingweight mesure la difficulté à la faire tourner autour de lui.'],
+  'tw': ['Axe du twistweight', 'L\'axe du manche. Sur une balle mal centrée, la raquette veut pivoter autour de lui ; le twistweight mesure sa résistance.']
+};
+function helpOf(el) {
+  const k = el.dataset.help, h = HELP[k];
+  return !h ? null : Array.isArray(h) ? h : [k, h];
+}
+function bindHelp() {
+  const box = $('help'); document.body.appendChild(box);
+  let cur = null;
+  const show = el => {
+    const h = helpOf(el); if (!h) return;
+    cur = el; box.innerHTML = '<b>' + esc(h[0]) + '</b>' + esc(h[1]); box.hidden = false;
+    const r = el.getBoundingClientRect(), bw = box.offsetWidth, bh = box.offsetHeight;
+    let x = Math.min(innerWidth - bw - 10, Math.max(10, r.left + r.width / 2 - bw / 2)), y = r.top - bh - 10;
+    if (y < 10) y = r.bottom + 10;
+    box.style.left = x + 'px'; box.style.top = y + 'px';
+  };
+  const hide = () => { cur = null; box.hidden = true; };
+  document.addEventListener('pointerover', e => { if (e.pointerType !== 'mouse') return; const el = e.target.closest('[data-help]'); if (el) show(el); });
+  document.addEventListener('pointerout', e => { if (e.pointerType !== 'mouse') return; const el = e.target.closest('[data-help]'); if (el && !el.contains(e.relatedTarget)) hide(); });
+  document.addEventListener('click', e => { const el = e.target.closest('[data-help]'); if (el && el !== cur) show(el); else hide(); });
+  addEventListener('scroll', hide, true);
+  const tg = { cg: '.tag.cg', cop: '.tag.cop', sw: '.tag.sw', tw: '.tag.tw' };
+  for (const k in tg) { const el = document.querySelector(tg[k]); if (el) el.dataset.help = k; }
+  const hint = document.querySelector('.pill.hint');
+  if (hint && matchMedia('(hover: none)').matches) hint.textContent = 'Touche un repère ou un chiffre pour savoir ce que c\'est';
+}
+
 /* ---------- Démarrage ---------- */
 function start(data) {
   let s = valid(data) ? data : null;
@@ -779,9 +814,9 @@ function start(data) {
   }
   if (!gl) { $('nogl').hidden = false; document.querySelectorAll('.s-tools,.s-layers').forEach(el => { el.hidden = true; }); }
   else { S3.setAuto(S.auto); rebuild(); }
-  $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); $('t-map').value = S.map; $('sym').checked = S.sym;
+  $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); S.map = 'none'; $('sym').checked = S.sym;
   $('ver').textContent = 'v' + VERSION; $('ver-note').textContent = 'Sweet Spot version ' + VERSION + ' · ' + VDATE;
-  bind(); bindMine(); fillRk(); compute();
+  bind(); bindMine(); bindHelp(); fillRk(); compute();
   if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
   selectTab(S.tab || 'lead');
   render();
