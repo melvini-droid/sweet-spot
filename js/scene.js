@@ -211,9 +211,9 @@ function leadMesh(rk, pc, side, w, mat) {
   }
   const tl = Math.hypot(t.X, t.Y) || 1, tx = t.X / tl, ty = t.Y / tl;
   let nx = -ty, ny = tx;
-  if (pc.track === 'hoop') { if (nx * c.X + ny * (c.Y - (g.xc - Y0)) < 0) { nx = -nx; ny = -ny; } }
+  if (pc.track === 'hoop') { if (nx * c.X + ny * (c.Y - (g.xc - Y0)) > 0) { nx = -nx; ny = -ny; } }   // vers l'intérieur du tamis
   else if (Math.sign(nx) !== Math.sign(c.X) && Math.abs(nx) > 1e-3) { nx = -nx; ny = -ny; }
-  const off = pc.track === 'hoop' ? g.rw + 0.1 : 0.72, L = clamp(0.7 + 0.45 * w, 0.8, 9);
+  const off = pc.track === 'hoop' ? g.rw + 0.13 : 0.72, L = clamp(0.7 + 0.45 * w, 0.8, 9);
   const m = new T.Mesh(new T.BoxGeometry(L, 0.24, pc.track === 'hoop' ? 1.9 : 1.6), mat);
   m.matrixAutoUpdate = false;
   const n = new T.Vector3(nx, ny, 0), tv = new T.Vector3(tx, ty, 0);

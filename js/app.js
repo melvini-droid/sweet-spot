@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.6.0', VDATE = '18 décembre 2026';
+const VERSION = '2.6.1', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -150,7 +150,7 @@ function renderLead(opt) {
   document.querySelectorAll('#goals [data-g]').forEach(b => b.setAttribute('aria-pressed', String(S.goals.includes(b.dataset.g))));
   $('gmax').value = S.gmax; $('gmax-v').textContent = S.gmax + ' g';
   $('swmax').value = S.swmax; $('swmax-v').textContent = S.swmax;
-  $('swmax-h').textContent = 'Ton profil : jusqu\'à ' + fr(EV.L.swIdeal + EV.L.swWin, 0) + ' · nue : ' + fr(EV.all.before.SW, 0);
+  $('swmax-h').textContent = 'Repère pour ton profil : jusqu\'à ' + fr(EV.L.swIdeal + EV.L.swWin, 0) + ' · ta raquette sans plomb : ' + fr(EV.all.before.SW, 0);
   renderReco(); renderZones();
   if (!opt.keepList) {
     L.innerHTML = !free.length ? '' : '<h3>Bandes posées ailleurs</h3>' + free.map(pc => {

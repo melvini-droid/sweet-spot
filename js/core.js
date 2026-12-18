@@ -63,7 +63,8 @@ function bezD(P, t) {
 /* Une bande de plomb : {track:'hoop'|'throat'|'axis', p, side, w, sym}
    hoop : p = angle (0 = 12h, 90 = 3h) ; throat : p = 0..1 du manche vers le tamis ; axis : p = x. w = grammes par côté. */
 function piecePos(pc, g) {
-  if (pc.track === 'hoop') return hoopPt(g, pc.p * Math.PI / 180);
+  // Le plomb se colle sur la face intérieure du cadre (face au cordage) : une demi-épaisseur de cadre vers le centre
+  if (pc.track === 'hoop') return hoopPt(g, pc.p * Math.PI / 180, g.rw);
   if (pc.track === 'throat') { const q = bez(g.th, clamp(pc.p, 0, 1)), s = pc.side < 0 ? -1 : 1; return { x: q.x, y: s * q.y }; }
   return { x: clamp(pc.p, 0.3, g.shaftTop), y: 0 };
 }
