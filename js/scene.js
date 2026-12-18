@@ -62,20 +62,22 @@ function gripTexture() {
 }
 
 function buildRacket(spec, paintKey) {
-  const g = spec.g, P = PAINTS[paintKey] || PAINTS.mine, Y0 = g.len / 2, grp = new T.Group(), frame = [], yc = g.xc - Y0;
+  const g = spec.g, P = Object.assign({}, PAINTS[paintKey] || PAINTS.mine, spec.paint || {}), Y0 = g.len / 2, grp = new T.Group(), frame = [], yc = g.xc - Y0;
   const frameMat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.02, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 0.4, side: T.DoubleSide });
   const matte = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: T.DoubleSide });
   const add = (geo, mat, setup) => { const m = new T.Mesh(geo, mat || frameMat); if (setup) setup(m); m.updateMatrix(); grp.add(m); frame.push(m); return m; };
-  const hoopAt = (a, b) => { const out = []; for (let i = 0; i <= 120; i++) { const r = (a + (b - a) * i / 120) * Math.PI / 180; out.push({ X: g.bf * Math.sin(r), Y: g.xc + g.af * Math.cos(r) - Y0 }); } return out; };
-  // Tamis : section arrondie avec rainure extérieure (bande d'œillets sombre)
-  const hoopP = []; for (let i = 0; i < 300; i++) { const r = i / 300 * Math.PI * 2; hoopP.push({ X: g.bf * Math.sin(r), Y: g.xc + g.af * Math.cos(r) - Y0 }); }
-  add(sweep(hoopP, true, () => g.rw, () => g.rd, (u, cx, cz) => (cx > 0.5 && Math.abs(cz) < 0.62 ? P.rim : P.hoop), 0.2));
+  const hp = r => { const q = C.hoopPt(g, r); return { X: q.y, Y: q.x - Y0 }; };
+  const hoopAt = (a, b) => { const out = []; for (let i = 0; i <= 120; i++) out.push(hp((a + (b - a) * i / 120) * Math.PI / 180)); return out; };
+  // Tamis : section arrondie avec rainure extérieure (bande d'œillets sombre). Peinture : haut (top) et bas (low) du tamis.
+  const hoopP = []; for (let i = 0; i < 300; i++) hoopP.push(hp(i / 300 * Math.PI * 2));
+  const lowH = u => u > 0.29 && u < 0.71;
+  add(sweep(hoopP, true, () => g.rw, () => g.rd, (u, cx, cz) => (cx > 0.5 && Math.abs(cz) < 0.62 ? P.rim : Math.abs(cz) > 0.9 && P.edge && !lowH(u) ? P.edge : lowH(u) ? (P.low || P.hoop) : P.hoop), 0.2));
   // Protège-tête de 10h à 2h
-  add(sweep(hoopAt(-40, 40), false, u => g.rw + 0.14 * Math.sin(Math.PI * u) ** 0.3, u => 0.78 + 0.12 * Math.sin(Math.PI * u) ** 0.3, () => P.bumper), matte);
+  add(sweep(hoopAt(-40, 40), false, u => g.rw + 0.14 * Math.sin(Math.PI * u) ** 0.3, u => g.rd * 0.68 + 0.12 * Math.sin(Math.PI * u) ** 0.3, () => P.bumper), matte);
   // Branches de la gorge, plus épaisses près du manche
   for (const s of [1, -1]) {
     const pts = []; for (let i = 0; i <= 40; i++) { const q = C.bez(g.th, i / 40); pts.push({ X: s * q.y, Y: q.x - Y0 }); }
-    add(sweep(pts, false, u => 0.95 - 0.38 * u, u => 1.12 + 0.03 * u, (u, cx, cz) => (Math.abs(cz) > 0.88 && u > 0.18 ? P.stripe : P.throat)));
+    add(sweep(pts, false, u => 0.95 - 0.38 * u, u => g.rd * (0.97 + 0.03 * u), (u, cx, cz) => (Math.abs(cz) > 0.88 && u > 0.18 ? P.stripe : P.throat)));
   }
   // Cœur, col, manche, capuchon
   const sh = []; for (let i = 0; i <= 14; i++) sh.push({ X: 0, Y: 19.2 + i / 14 * 9.4 - Y0 });
@@ -101,12 +103,12 @@ function buildRacket(spec, paintKey) {
   const unit = new T.CylinderGeometry(0.068, 0.068, 1, 6, 1), sG = new T.Group();
   const nm = spec.mains, nc = spec.crosses, ends = [];
   for (let k = 0; k < nm; k++) {
-    const X = (-1 + (k + 0.5) / nm * 2) * bs * 0.9, hl = ea * Math.sqrt(Math.max(0, 1 - (X / eb) ** 2));
+    const X = (-1 + (k + 0.5) / nm * 2) * bs * 0.9, hl = C.seHalf(g, eb, ea, X);
     const m = new T.Mesh(unit, strMat); m.scale.y = 2 * hl; m.position.set(X, yc, 0.055); sG.add(m);
     ends.push([X, yc + hl], [X, yc - hl]);
   }
   for (let k = 0; k < nc; k++) {
-    const Y = yc + (-1 + (k + 0.5) / nc * 2) * as * 0.9, hw = eb * Math.sqrt(Math.max(0, 1 - ((Y - yc) / ea) ** 2));
+    const Y = yc + (-1 + (k + 0.5) / nc * 2) * as * 0.9, hw = C.seHalf(g, ea, eb, Y - yc);
     const m = new T.Mesh(unit, strMat); m.scale.y = 2 * hw; m.rotation.z = Math.PI / 2; m.position.set(0, Y, -0.055); sG.add(m);
     ends.push([hw, Y], [-hw, Y]);
   }
@@ -115,14 +117,15 @@ function buildRacket(spec, paintKey) {
   const gro = new T.InstancedMesh(new T.CylinderGeometry(0.2, 0.2, 0.42, 10, 1), new T.MeshStandardMaterial({ color: '#2b2c30', roughness: 0.6 }), ends.length);
   const M4 = new T.Matrix4(), q = new T.Quaternion(), up = new T.Vector3(0, 1, 0), nv = new T.Vector3(), sc = new T.Vector3(1, 1, 1);
   ends.forEach(([X, Y], i) => {
-    const t = Math.atan2(X / g.bf, (Y - yc) / g.af), px = g.bf * Math.sin(t), py = yc + g.af * Math.cos(t);
-    nv.set(px / (g.bf * g.bf), (py - yc) / (g.af * g.af), 0).normalize();
+    const t = C.hoopAngle(g, Y + Y0, X), hq = C.hoopPt(g, t), px = hq.y, py = hq.x - Y0, m1 = g.n - 1;
+    nv.set(Math.sign(px) * Math.abs(px / g.bf) ** m1 / g.bf, Math.sign(py - yc) * Math.abs((py - yc) / g.af) ** m1 / g.af, 0).normalize();
     q.setFromUnitVectors(up, nv);
     M4.compose(new T.Vector3(px + nv.x * (g.rw - 0.12), py + nv.y * (g.rw - 0.12), 0), q, sc); gro.setMatrixAt(i, M4);
   });
   grp.add(gro);
   // Tamis : plan texturé pour la carte de restitution, derrière le cordage
-  const shape = new T.Shape(); shape.absellipse(0, yc, bs, as, 0, Math.PI * 2, false, 0);
+  const shape = new T.Shape(), e2 = 2 / g.n;
+  for (let i = 0; i <= 160; i++) { const r = i / 160 * Math.PI * 2, c = Math.cos(r), sn = Math.sin(r), X = bs * Math.sign(sn) * Math.abs(sn) ** e2, Y = yc + as * Math.sign(c) * Math.abs(c) ** e2; i ? shape.lineTo(X, Y) : shape.moveTo(X, Y); }
   const sg = new T.ShapeGeometry(shape, 96), sp = sg.attributes.position, uv = sg.attributes.uv;
   for (let i = 0; i < sp.count; i++) uv.setXY(i, (sp.getX(i) + bs) / (2 * bs), (sp.getY(i) - yc + as) / (2 * as));
   const cv = document.createElement('canvas'); cv.width = 520; cv.height = Math.round(520 * as / bs);
@@ -152,7 +155,7 @@ function ramp(v) {
 function drawStrings(rk, ea, heat) {
   const { ctx, cv, g, as, bs, small } = rk, w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h); ctx.save();
-  ctx.beginPath(); ctx.ellipse(w / 2, h / 2, w / 2, h / 2, 0, 0, Math.PI * 2); ctx.clip();
+  ctx.beginPath(); for (let i = 0; i <= 120; i++) { const r = i / 120 * Math.PI * 2, e = 2 / g.n, X = w / 2 + w / 2 * Math.sign(Math.cos(r)) * Math.abs(Math.cos(r)) ** e, Y = h / 2 + h / 2 * Math.sign(Math.sin(r)) * Math.abs(Math.sin(r)) ** e; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.clip();
   ctx.fillStyle = 'rgba(255,248,240,0.06)'; ctx.fillRect(0, 0, w, h);
   if (heat && ea) {
     const sx = small.getContext('2d'), nx = small.width, ny = small.height, img = sx.createImageData(nx, ny);
@@ -200,7 +203,8 @@ function leadMesh(rk, pc, side, w, mat) {
   let c, t;
   if (pc.track === 'hoop') {
     const ph = pc.p * Math.PI / 180 * side;
-    c = { X: g.bf * Math.sin(ph), Y: g.xc + g.af * Math.cos(ph) - Y0 }; t = { X: g.bf * Math.cos(ph), Y: -g.af * Math.sin(ph) };
+    const q0 = C.hoopPt(g, ph), qa = C.hoopPt(g, ph + 0.01), qb = C.hoopPt(g, ph - 0.01);
+    c = { X: q0.y, Y: q0.x - Y0 }; t = { X: qa.y - qb.y, Y: qa.x - qb.x };
   } else {
     const s = (pc.side < 0 ? -1 : 1) * side, q = C.bez(g.th, clamp(pc.p, 0, 1)), d = C.bezD(g.th, clamp(pc.p, 0, 1));
     c = { X: s * q.y, Y: q.x - Y0 }; t = { X: s * d.y, Y: d.x };
@@ -316,7 +320,7 @@ function runDemo(dt) {
 const RES = { top: 64, bot: 160, right: 0 };
 function measure() {
   const d = host.querySelector('.dock'), h = host.querySelector('.s-head');
-  if (d) RES.bot = d.offsetHeight + 6;
+  if (d) { RES.bot = d.offsetHeight + 6; host.style.setProperty('--dockh', d.offsetHeight + 'px'); }
   RES.right = parseFloat(getComputedStyle(host).getPropertyValue('--pr')) || 0;
   RES.top = h && W < 640 ? Math.min(96, h.offsetHeight - 10) : 56;
 }
@@ -378,7 +382,7 @@ function onMove(e) {
   if (drag) {
     const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
     if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > 5) drag.moved = true;
-    if (drag.moved) { tgt.yaw += dx * 0.009; tgt.pitch = clamp(tgt.pitch + dy * 0.007, -1.35, 1.35); pause = performance.now() + 5000; ghost.visible = false; cbs.onHover && cbs.onHover(null); }
+    if (drag.moved) { if (auto) { auto = false; cbs.onAuto && cbs.onAuto(false); } tgt.yaw += dx * 0.009; tgt.pitch = clamp(tgt.pitch + dy * 0.007, -1.35, 1.35); ghost.visible = false; cbs.onHover && cbs.onHover(null); }
     drag.x = e.clientX; drag.y = e.clientY; return;
   }
   if (e.pointerType === 'mouse' && mine && !demo) {
@@ -396,7 +400,7 @@ function onUp(e) {
   const h = pick(e, true);
   if (!h) { cbs.onSelect && cbs.onSelect(null); return; }
   if (h.pid != null) { cbs.onSelect && cbs.onSelect(h.pid); return; }
-  if (h.snap && h.snap.dist < 3.5) { pause = performance.now() + 8000; cbs.onPlace && cbs.onPlace(h.snap); }
+  if (h.snap && h.snap.dist < 3.5) { if (auto) { auto = false; cbs.onAuto && cbs.onAuto(false); } cbs.onPlace && cbs.onPlace(h.snap); }
 }
 
 /* ---------- API ---------- */
@@ -472,7 +476,7 @@ const S3 = {
   setView(name) {
     const V = { face: [0, 0, 0], profil: [0.05, Math.PI / 2 - 0.08, 0], trois: [0.12, -0.62, -0.16], dessus: [1.15, -0.2, 0] }[name] || [0.12, -0.62, -0.16];
     const turns = Math.round((view.yaw - V[1]) / (Math.PI * 2));
-    tgt.pitch = V[0]; tgt.yaw = V[1] + turns * Math.PI * 2; tgt.roll = V[2]; zoomT = 1; pause = performance.now() + 6000;
+    tgt.pitch = V[0]; tgt.yaw = V[1] + turns * Math.PI * 2; tgt.roll = V[2]; zoomT = 1;
   },
   setAuto(on) { auto = !!on && !reduce; },
   get auto() { return auto; },

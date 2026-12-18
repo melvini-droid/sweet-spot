@@ -19,14 +19,33 @@ function balancePoints(b, len) { return ((len || LEN) / 2 - b) / PT_CM; }
 /* ---------- Géométrie du cadre vu de face ----------
    x = distance depuis le talon, y = écart latéral (positif côté 3h).
    Tamis : ellipse d'aire égale à la surface annoncée (rapport 1,3). Le plomb se pose sur la ligne moyenne du cadre. */
-function geom(head, len) {
-  len = len || LEN;
-  const k = 1.3, A = head * IN2, a = Math.sqrt(A * k / Math.PI), b = a / k;
-  const rw = 0.55, rd = 1.15, af = a + 0.75, bf = b + 0.75, tip = len - rw, xc = tip - af;
-  const ph = 128 * Math.PI / 180, j = { x: xc + af * Math.cos(ph), y: bf * Math.sin(ph) };
-  const th = [{ x: 27.5, y: 0.8 }, { x: 32.5, y: 1.7 }, { x: j.x - 3.6, y: j.y * 0.78 }, j];
-  return { head, len, a, b, af, bf, rw, rd, tip, xc, ph, j, th, hitX: xc - 0.12 * a, shaftTop: 27.5, gripEnd: 17.5 };
+/* Forme du tamis : super-ellipse |x/a|^n + |y/b|^n = 1. n = 2 : ovale classique ; n ≈ 2,5 : tamis carré « isométrique » (Yonex).
+   o.shape : 'oval' | 'iso' ; o.beam : profil en mm (épaisseur du cadre). */
+const SHAPES = { oval: { n: 2, k: 1.3 }, iso: { n: 2.55, k: 1.2 } };
+const areaK = {};
+function unitArea(n) {   // aire de |x|^n + |y|^n ≤ 1
+  if (areaK[n]) return areaK[n];
+  let s = 0; const N = 2000; for (let i = 0; i < N; i++) { const x = (i + 0.5) / N; s += (1 - x ** n) ** (1 / n) / N; }
+  return (areaK[n] = 4 * s);
 }
+function geom(head, len, o) {
+  len = len || LEN; o = o || {};
+  const sh = SHAPES[o.shape] || SHAPES.oval, n = sh.n, k = sh.k, A = head * IN2, a = Math.sqrt(A * k / unitArea(n)), b = a / k;
+  const rw = 0.55, rd = (o.beam || 23) / 20, af = a + 0.75, bf = b + 0.75, tip = len - rw, xc = tip - af;
+  const g = { head, len, n, shape: o.shape || 'oval', beam: o.beam || 23, a, b, af, bf, rw, rd, tip, xc, hitX: xc - 0.12 * a, shaftTop: 27.5, gripEnd: 17.5 };
+  g.ph = 128 * Math.PI / 180; g.j = hoopPt(g, g.ph);
+  g.th = [{ x: 27.5, y: 0.8 }, { x: 32.5, y: 1.7 }, { x: g.j.x - 3.6, y: g.j.y * 0.78 }, g.j];
+  return g;
+}
+/* Point de la ligne moyenne du cadre à l'angle r (0 = 12h, π/2 = 3h), avec un décalage d vers l'intérieur (cm) */
+function hoopPt(g, r, d) {
+  const e = 2 / g.n, c = Math.cos(r), s = Math.sin(r), af = g.af - (d || 0), bf = g.bf - (d || 0);
+  return { x: g.xc + af * Math.sign(c) * Math.abs(c) ** e, y: bf * Math.sign(s) * Math.abs(s) ** e };
+}
+/* Angle du cadre correspondant à un point (x, y) du plan du tamis */
+function hoopAngle(g, x, y) { const h = g.n / 2; return Math.atan2(Math.sign(y) * Math.abs(y / g.bf) ** h, Math.sign(x - g.xc) * Math.abs((x - g.xc) / g.af) ** h); }
+/* Demi-largeur d'une super-ellipse (demi-axes A le long, B en travers) à l'abscisse u du centre */
+function seHalf(g, A, B, u) { return B * Math.max(0, 1 - Math.abs(u / A) ** g.n) ** (1 / g.n); }
 function bez(P, t) {
   const u = 1 - t, A = u * u * u, B = 3 * u * u * t, C = 3 * u * t * t, D = t * t * t;
   return { x: A * P[0].x + B * P[1].x + C * P[2].x + D * P[3].x, y: A * P[0].y + B * P[1].y + C * P[2].y + D * P[3].y };
@@ -42,7 +61,7 @@ function bezD(P, t) {
 /* Une bande de plomb : {track:'hoop'|'throat'|'axis', p, side, w, sym}
    hoop : p = angle (0 = 12h, 90 = 3h) ; throat : p = 0..1 du manche vers le tamis ; axis : p = x. w = grammes par côté. */
 function piecePos(pc, g) {
-  if (pc.track === 'hoop') { const r = pc.p * Math.PI / 180; return { x: g.xc + g.af * Math.cos(r), y: g.bf * Math.sin(r) }; }
+  if (pc.track === 'hoop') return hoopPt(g, pc.p * Math.PI / 180);
   if (pc.track === 'throat') { const q = bez(g.th, clamp(pc.p, 0, 1)), s = pc.side < 0 ? -1 : 1; return { x: q.x, y: s * q.y }; }
   return { x: clamp(pc.p, 0.3, g.shaftTop), y: 0 };
 }
@@ -68,7 +87,7 @@ function pieceLabel(pc, g) {
 function snap(x, y, g) {
   let best = null;
   const take = c => { if (!best || c.dist < best.dist) best = c; };
-  for (let d = 0; d < 360; d += 1) { const r = d * Math.PI / 180; take({ track: 'hoop', p: d, side: 1, dist: Math.hypot(x - g.xc - g.af * Math.cos(r), y - g.bf * Math.sin(r)) }); }
+  for (let d = 0; d < 360; d += 1) { const q = hoopPt(g, d * Math.PI / 180); take({ track: 'hoop', p: d, side: 1, dist: Math.hypot(x - q.x, y - q.y) }); }
   for (const s of [1, -1]) for (let t = 0; t <= 1.0001; t += 0.01) { const q = bez(g.th, t); take({ track: 'throat', p: Math.min(1, t), side: s, dist: Math.hypot(x - q.x, y - s * q.y) }); }
   const xa = clamp(x, 0.3, g.shaftTop); take({ track: 'axis', p: xa, side: 1, dist: Math.hypot(x - xa, y) });
   return best;
@@ -130,7 +149,8 @@ function dyn(st, g, spec, vRef) {
   const M = st.M / 1000;
   const e0 = 0.845 + 0.0012 * (spec.ra - 65) + 0.03 * (patternOpen(spec.mains, spec.crosses) - 1);
   const me = (x, y) => 1 / (1 / M + (x - st.B) ** 2 / st.RW + y * y / st.TW);
-  const es = (x, y) => { const u = (x - g.xc) / g.a, v = y / g.b, r = Math.min(1, Math.hypot(u, v)); return e0 * (1 - 0.3 * r ** 2.4); };
+  const rr = (x, y) => (Math.abs((x - g.xc) / g.a) ** g.n + Math.abs(y / g.b) ** g.n) ** (1 / g.n);
+  const es = (x, y) => e0 * (1 - 0.3 * Math.min(1, rr(x, y)) ** 2.4);
   const ea = (x, y) => { const m = me(x, y), e = es(x, y); return (e * m - BALL) / (m + BALL); };
   const hs = (st.SW / 320) ** -0.25 * (st.M / 318) ** -0.08;
   const vr = (vRef || 22) * hs;
@@ -140,7 +160,7 @@ function dyn(st, g, spec, vRef) {
   let n = 0; const nx = 26, ny = 34, dx = 2 * g.a / ny, dy = 2 * g.b / nx;
   for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
     const x = g.xc - g.a + (j + 0.5) * dx, y = -g.b + (i + 0.5) * dy;
-    if (((x - g.xc) / g.a) ** 2 + (y / g.b) ** 2 <= 1 && ea(x, y) >= SWEET) n++;
+    if (rr(x, y) <= 1 && ea(x, y) >= SWEET) n++;
   }
   return {
     me, ea, e0, hs, vr, x0, yOff, meC, meO, eC, eO,
@@ -156,10 +176,10 @@ const SCALE = { ball: 4, vol: 2.5, stab: 0.04, sweet: 30, sw: 15, m: 10, tw: 0.7
 function features(st, dy, spec) {
   return { ball: dy.fhSame, vol: dy.vol, stab: dy.stab, sweet: dy.sweet, sw: st.SW, m: st.M, tw: st.TW, ra: spec.ra, head: spec.head, dense: spec.mains * spec.crosses, hl: st.pts, hs: dy.hs, cop: Math.abs(dy.copGap), me: dy.meC * 1000 };
 }
-/* raw : valeurs non arrondies (pour l'optimiseur, qui doit voir les petits écarts) */
-function indices(f, ref, raw) {
-  const z = {}; for (const k in SCALE) z[k] = (f[k] - ref[k]) / SCALE[k];
-  const t = v => { const r = 50 + 50 * Math.tanh(0.5 * v); return raw ? r : Math.round(r); };
+/* Score brut de chaque critère : combinaison d'écarts à la moyenne du catalogue */
+function composite(f, mf) {
+  const z = {}; for (const k in SCALE) z[k] = (f[k] - mf[k]) / SCALE[k];
+  const t = v => v;
   return {
     power: t(0.8 * z.ball + 0.25 * z.sweet + 0.15 * z.head),
     control: t(0.4 * z.dense - 0.35 * z.head + 0.25 * z.stab + 0.15 * z.m - 0.25 * z.ball - 0.15 * z.ra),
@@ -171,6 +191,27 @@ function indices(f, ref, raw) {
     volley: t(0.35 * z.vol + 0.35 * z.stab + 0.25 * z.tw - 0.3 * z.sw + 0.15 * z.hl),
     forgive: t(0.6 * z.sweet + 0.35 * z.stab + 0.2 * z.tw)
   };
+}
+/* Étalonnage sur le catalogue : 50 = moyenne des raquettes, un écart-type du catalogue ≈ 15 points.
+   Les raquettes du catalogue tombent ainsi entre ~15 et ~85 ; 0 et 100 ne sont approchés que par des réglages extrêmes. */
+const IDX_K = 0.3;
+function calibrate(feats) {
+  const mf = {}; for (const k in SCALE) mf[k] = feats.reduce((s, f) => s + f[k], 0) / feats.length;
+  const cs = feats.map(f => composite(f, mf)), cm = {}, sd = {}, lo = {}, hi = {};
+  for (const [k] of AXES) {
+    const v = cs.map(c => c[k]); cm[k] = v.reduce((s, x) => s + x, 0) / v.length;
+    sd[k] = Math.max(0.15, Math.sqrt(v.reduce((s, x) => s + (x - cm[k]) ** 2, 0) / v.length));
+  }
+  const ref = { f: mf, cm, sd };
+  for (const f of feats) { const i = indices(f, ref, true); for (const [k] of AXES) { lo[k] = Math.min(lo[k] ?? 100, i[k]); hi[k] = Math.max(hi[k] ?? 0, i[k]); } }
+  ref.lo = lo; ref.hi = hi;
+  return ref;
+}
+/* raw : valeurs non arrondies (pour l'optimiseur, qui doit voir les petits écarts) */
+function indices(f, ref, raw) {
+  const v = composite(f, ref.f), o = {};
+  for (const [k] of AXES) { const r = 50 + 50 * Math.tanh(IDX_K * (v[k] - ref.cm[k]) / ref.sd[k]); o[k] = raw ? r : Math.round(r); }
+  return o;
 }
 
 /* ---------- Joueur ---------- */
@@ -267,6 +308,6 @@ function matchRacket(base, g, target) {
   return solveLead(base.m, base.b, base.sw, { sw: target.sw, bal: target.b, mass: target.m }, xs);
 }
 
-const api = { PIVOT, LEN, PT_CM, IN2, BALL, SWEET, clamp, balancePoints, geom, bez, bezD, piecePos, isPair, piecePoints, clockLabel, pieceLabel, snap, stateOf, computeAll, stringUp, perGram, solveLead, patternOpen, dyn, AXES, SCALE, features, indices, LEVELS, levelInfo, needs, profileOf, fitScore, evaluate, optimize, optimizeGoals, matchRacket };
+const api = { SHAPES, hoopPt, hoopAngle, seHalf, composite, calibrate, IDX_K, PIVOT, LEN, PT_CM, IN2, BALL, SWEET, clamp, balancePoints, geom, bez, bezD, piecePos, isPair, piecePoints, clockLabel, pieceLabel, snap, stateOf, computeAll, stringUp, perGram, solveLead, patternOpen, dyn, AXES, SCALE, features, indices, LEVELS, levelInfo, needs, profileOf, fitScore, evaluate, optimize, optimizeGoals, matchRacket };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Core = api;
 })(typeof self !== 'undefined' ? self : this);

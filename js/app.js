@@ -7,6 +7,8 @@ const fr = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return (z ? 0
 const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0' : (v > 0 ? '+' : '−') + Math.abs(v).toFixed(d).replace('.', ','); };
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
+/* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
+const VERSION = '2.1.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -20,14 +22,15 @@ const ZBY = Object.fromEntries(ZS.map(q => [q.z, q]));
 const AXL = Object.fromEntries(C.AXES);
 const near = (a, b, t) => Math.abs(a - b) <= t;
 
-for (const c of D.CATALOG) if (c.uns) Object.assign(c, C.stringUp(Object.assign({ len: C.LEN }, c.uns), C.geom(c.head), c.sm || D.STRINGS));
+const geomOf = (c, len) => C.geom(c.head, len || C.LEN, { shape: c.shape, beam: c.beam });
+for (const c of D.CATALOG) if (c.uns) Object.assign(c, C.stringUp(Object.assign({ len: C.LEN }, c.uns), geomOf(c), c.sm || D.STRINGS));
 function catBase(c) {
   const u = c.uns || c;
-  return { key: c.k, name: c.name, year: c.year, m: u.m, b: u.b, sw: u.sw, tw: u.tw, ra: c.ra, head: c.head, mains: c.mains, crosses: c.crosses, inch: 27, uns: !!c.uns, sm: c.sm || D.STRINGS, str: c.str || '' };
+  return { key: c.k, name: c.name, year: c.year, m: u.m, b: u.b, sw: u.sw, tw: u.tw, ra: c.ra, head: c.head, mains: c.mains, crosses: c.crosses, inch: 27, shape: c.shape || 'oval', beam: c.beam || 23, uns: !!c.uns, sm: c.sm || D.STRINGS, str: c.str || '' };
 }
 function catName(c) { return c.name + (c.year ? ' (' + c.year + ')' : ''); }
 function defaults() {
-  return { v: 1, base: catBase(D.CATALOG[0]), pieces: [], sel: null, sym: true, player: JSON.parse(JSON.stringify(D.PLAYER)), cmp: ['babolat-pa-23', 'wilson-blade98-16-v9'], tab: 'lead', ui: 2, goals: ['stability', 'weight', 'spin'], gmax: 8, swmax: null, heat: true, map: 'none', marks: true, duel: false, auto: true, nid: 1 };
+  return { v: 1, base: catBase(D.CATALOG[0]), pieces: [], sel: null, sym: true, player: JSON.parse(JSON.stringify(D.PLAYER)), cmp: ['babolat-pa-23', 'wilson-blade98-16-v9'], tab: 'lead', ui: 2, welcome: true, goals: [], gmax: 8, swmax: null, heat: true, map: 'none', marks: true, duel: false, auto: true, nid: 1 };
 }
 function valid(s) { return s && s.v === 1 && s.base && Array.isArray(s.pieces) && (s.player && s.player.s || s.profile && s.profile.w); }
 
@@ -41,17 +44,14 @@ const baseObj = () => { const b = S.base, raw = { m: b.m, b: b.b, sw: b.sw, tw: 
 const spec = () => ({ ra: S.base.ra, mains: S.base.mains, crosses: S.base.crosses, head: S.base.head });
 function ref() {
   const L = S.player.level; if (refCache[L]) return refCache[L];
-  const v = C.levelInfo(L).v, acc = {};
-  for (const c of D.CATALOG) {
-    const g = C.geom(c.head), st = C.stateOf(c.m, c.b, c.sw, c.tw, C.LEN), f = C.features(st, C.dyn(st, g, c, v), c);
-    for (const k in C.SCALE) acc[k] = (acc[k] || 0) + f[k] / D.CATALOG.length;
-  }
-  return (refCache[L] = acc);
+  const v = C.levelInfo(L).v;
+  const feats = D.CATALOG.map(c => { const g = geomOf(c), st = C.stateOf(c.m, c.b, c.sw, c.tw, C.LEN); return C.features(st, C.dyn(st, g, c, v), c); });
+  return (refCache[L] = C.calibrate(feats));
 }
 function compute() { EV = C.evaluate(baseObj(), S.pieces, G, spec(), prof(), ref()); }
 function evalWith(extra) { return C.evaluate(baseObj(), S.pieces.concat(extra), G, spec(), prof(), ref()); }
 function evalCat(c) {
-  const g = C.geom(c.head), b = { m: c.m, b: c.b, sw: c.sw, tw: c.tw, len: C.LEN };
+  const g = geomOf(c), b = { m: c.m, b: c.b, sw: c.sw, tw: c.tw, len: C.LEN };
   const e = C.evaluate(b, [], g, c, prof(), ref());
   return { name: catName(c), c, g, st: e.all.before, d: e.d0, idx: e.i0, fit: e.fit0, ra: c.ra, head: c.head };
 }
@@ -64,7 +64,7 @@ function push(soft) {
   if (soft && now - lastPush < 800) { lastPush = now; return; }
   lastPush = now; hist.push(snap()); if (hist.length > 100) hist.shift(); fut = [];
 }
-function restore(j) { const o = JSON.parse(j); const geoChanged = o.base.head !== S.base.head || o.base.inch !== S.base.inch; S.base = o.base; S.pieces = o.pieces; if (!S.pieces.some(p => p.id === S.sel)) S.sel = null; if (geoChanged) rebuild(); fillRk(); render(); }
+function restore(j) { const o = JSON.parse(j); const gk = b => [b.key, b.head, b.inch, b.shape, b.beam, b.mains, b.crosses].join('|'), geoChanged = gk(o.base) !== gk(S.base); S.base = o.base; S.pieces = o.pieces; if (!S.pieces.some(p => p.id === S.sel)) S.sel = null; if (geoChanged) rebuild(); fillRk(); render(); }
 function undo() { if (!hist.length) return; fut.push(snap()); restore(hist.pop()); lastPush = 0; }
 function redo() { if (!fut.length) return; hist.push(snap()); restore(fut.pop()); lastPush = 0; }
 function save() {
@@ -75,14 +75,14 @@ function save() {
 /* ---------- Scène ---------- */
 let gl = false;
 function rebuild() {
-  G = C.geom(S.base.head, lenCm());
-  if (gl) S3.setRacket({ g: G, mains: S.base.mains, crosses: S.base.crosses, strColor: /black/i.test(S.base.str || '') ? '#1f2024' : '#f1f1ea' });
+  G = geomOf(S.base, lenCm());
+  if (gl) S3.setRacket({ g: G, mains: S.base.mains, crosses: S.base.crosses, paint: D.paintOf(S.base.key), strColor: /black/i.test(S.base.str || '') ? '#1f2024' : '#f1f1ea' });
   setDuel();
 }
 function setDuel() {
   if (!gl) return;
   const c = D.CATALOG.find(q => q.k === S.cmp[0]);
-  if (S.duel && c) { const r = evalCat(c); S3.setDuel({ g: r.g, mains: c.mains, crosses: c.crosses, ea: r.d.ea, name: r.name }); S3.setNames('Ma raquette'); }
+  if (S.duel && c) { const r = evalCat(c); S3.setDuel({ g: r.g, mains: c.mains, crosses: c.crosses, ea: r.d.ea, name: r.name, paint: D.paintOf(c.k) }); S3.setNames('Ma raquette'); }
   else S3.setDuel(null);
 }
 
@@ -90,6 +90,7 @@ function setDuel() {
 function render(opt) {
   opt = opt || {};
   compute();
+  if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
   renderStage();
   renderPane(opt);
   $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
@@ -118,13 +119,13 @@ function renderStage() {
   const lg = $('legend');
   if (S.map !== 'none') {
     const pgMax = S.map === 'sw' ? (G.len - C.PIVOT) ** 2 / 1000 : S.map === 'tw' ? G.bf * G.bf / 1000 : null;
-    const t = { sw: 'Effet d\'1 g sur le swingweight', tw: 'Effet d\'1 g sur le twistweight', bal: 'Effet d\'1 g sur l\'équilibre' }[S.map];
+    const t = { sw: 'Cadre : effet d\'1 g sur le swingweight', tw: 'Cadre : effet d\'1 g sur le twistweight', bal: 'Cadre : effet d\'1 g sur l\'équilibre' }[S.map];
     const ends = S.map === 'bal' ? ['vers le manche', 'vers la tête'] : ['0', '+' + fr(pgMax, S.map === 'tw' ? 2 : 1)];
-    lg.innerHTML = '<b>' + t + '</b><div class="bar"></div><div class="ends"><span>' + ends[0] + '</span><span>' + ends[1] + '</span></div>';
+    lg.innerHTML = '<b>' + t + '</b><div class="bar"></div><div class="ends"><span>' + ends[0] + '</span><span>' + ends[1] + '</span></div><p>Rouge : 1 g posé là change beaucoup. Bleu : presque rien.</p>';
     lg.hidden = false;
   } else if (S.heat) {
     const d = EV.d1.sweet - EV.d0.sweet;
-    lg.innerHTML = '<b>Zone d\'impact efficace</b><div class="bar heat"></div><div class="ends"><span>' + fr(EV.d1.sweet, 0) + ' cm²</span><span>' + (Math.abs(d) >= 0.5 ? sg(d, 0) + ' cm²' : 'origine') + '</span></div>';
+    lg.innerHTML = '<b>Zone d\'impact (cordage)</b><div class="bar heat"></div><div class="ends"><span>balle molle</span><span>balle vive</span></div><p><i class="dot y"></i>Jaune : la balle repart fort. ' + fr(EV.d1.sweet, 0) + ' cm²' + (Math.abs(d) >= 0.5 ? ' (' + sg(d, 0) + ')' : '') + '.<br><i class="dot v"></i>Violet, bleu : elle repart de moins en moins vite.</p>';
     lg.hidden = false;
   } else lg.hidden = true;
   if (gl) S3.update({ ea: EV.d1.ea, heat: S.heat, map: S.map, st0: EV.all.before, st1: a, pieces: S.pieces, sel: S.sel, marks: S.marks });
@@ -141,6 +142,7 @@ function rangeOf(pc) {
   return { min: 0.5, max: G.shaftTop, step: 0.1 };
 }
 function renderLead(opt) {
+  renderWelcome();
   const L = $('pieces'), free = S.pieces.filter(pc => !pc.z);
   document.querySelectorAll('#goals [data-g]').forEach(b => b.setAttribute('aria-pressed', String(S.goals.includes(b.dataset.g))));
   $('gmax').value = S.gmax; $('gmax-v').textContent = S.gmax + ' g';
@@ -262,11 +264,13 @@ function renderZones() {
     $('zf-' + q.z).innerHTML = t;
   }
 }
+/* Bande : de la plus faible à la plus forte raquette du catalogue, sans plomb */
+function band(k) { const r = ref(); return '<s style="left:' + r.lo[k].toFixed(1) + '%;width:' + (r.hi[k] - r.lo[k]).toFixed(1) + '%"></s>'; }
 function renderImpact() {
   const order = S.goals.concat(C.AXES.map(([k]) => k).filter(k => !S.goals.includes(k))), d0 = EV.d0, d1 = EV.d1;
   $('imp').innerHTML = order.map(k => {
     const v = EV.i1[k], o = EV.i0[k], dd = v - o;
-    return '<div class="r' + (S.goals.includes(k) ? ' goal' : '') + '"><span>' + AXL[k] + '</span><div class="bar"><i style="width:' + v + '%"></i><u style="left:calc(' + o + '% - 1.5px)"></u></div><span class="v">' + v + (dd ? '<small class="' + (dd > 0 ? 'up' : 'down') + '">' + sg(dd, 0) + '</small>' : '') + '</span></div>';
+    return '<div class="r' + (S.goals.includes(k) ? ' goal' : '') + '"><span>' + AXL[k] + '</span><div class="bar">' + band(k) + '<i style="width:' + v + '%"></i><u style="left:calc(' + o + '% - 1.5px)"></u></div><span class="v">' + v + (dd ? '<small class="' + (dd > 0 ? 'up' : 'down') + '">' + sg(dd, 0) + '</small>' : '') + '</span></div>';
   }).join('');
   $('imp-k').innerHTML =
     kpi('Vitesse de balle, à swing égal', fr(d1.fhSame, 1), 'km/h', d1.fhSame - d0.fhSame, 1, true) +
@@ -415,7 +419,7 @@ function renderGame() {
   radar($('radar'), [{ v: EV.i0, c: 'var(--base)', dash: true }, { v: EV.i1, c: 'var(--mine)' }]);
   $('idx').innerHTML = C.AXES.map(([k, l]) => {
     const v = EV.i1[k], o = EV.i0[k], dd = v - o;
-    return '<div class="r"><span>' + l + '</span><div class="bar"><i style="width:' + v + '%"></i><u style="left:calc(' + o + '% - 1.5px)"></u></div><span class="v">' + v + (dd ? '<small class="' + (dd > 0 ? 'up' : 'down') + '">' + sg(dd, 0) + '</small>' : '') + '</span></div>';
+    return '<div class="r"><span>' + l + '</span><div class="bar">' + band(k) + '<i style="width:' + v + '%"></i><u style="left:calc(' + o + '% - 1.5px)"></u></div><span class="v">' + v + (dd ? '<small class="' + (dd > 0 ? 'up' : 'down') + '">' + sg(dd, 0) + '</small>' : '') + '</span></div>';
   }).join('');
   $('kpis').innerHTML =
     kpi('Coup droit, vitesse de balle', fr(d1.fh, 1), 'km/h', d1.fh - d0.fh, 1, true) +
@@ -499,7 +503,7 @@ function fillRk() {
 function renderRk() {
   const c = D.CATALOG.find(q => q.k === S.base.key), z = EV.all.before, d = EV.d0;
   let n = 'Masse, équilibre et swingweight : valeurs publiées cordées. Twistweight et rigidité : ordres de grandeur, à remplacer par tes mesures.';
-  if (c && c.mine) n = 'Fiche de ta Head Speed MP 2024 : 300 g non cordée, équilibre 32 cm, inertie 299, twistweight 15,3, RA 64, profil 23 mm, 68,5 cm. Sweet Spot y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ', masse estimée pour un co-polyester de 1,25 mm).' : '.');
+  if (S.base.uns) n = 'Fiche non cordée' + (c ? ' de la ' + catName(c) : '') + ' : ' + fr(S.base.m, 0) + ' g, équilibre ' + fr(S.base.b, 1) + ' cm, swingweight ' + fr(S.base.sw, 0) + ', twistweight ' + fr(S.base.tw, 1) + '. Sweet Spot y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ').' : '.');
   if (c && c.est) n = 'Valeurs estimées : le fabricant ne publie que la raquette non cordée. ' + n;
   $('r-note').textContent = n;
   const pl = Math.abs(z.pts) < 0.05 ? 'neutre' : fr(Math.abs(z.pts), 1) + (z.pts > 0 ? ' pts HL' : ' pts HH');
@@ -612,7 +616,7 @@ function bind() {
     $('tab-' + t).addEventListener('keydown', e => { if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') { const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : 3)) % 4]; selectTab(n); $('tab-' + n).focus(); } });
   });
   // Scène
-  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => gl && S3.setView(b.dataset.view)));
+  document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (!gl) return; S3.setView(b.dataset.view); onAuto(false); }));
   $('auto').addEventListener('click', () => { S.auto = !S.auto; if (gl) S3.setAuto(S.auto); $('auto').setAttribute('aria-pressed', String(S.auto)); save(); });
   $('t-heat').addEventListener('click', () => { S.heat = !S.heat; $('t-heat').setAttribute('aria-pressed', String(S.heat)); render({ keepList: true }); });
   $('t-marks').addEventListener('click', () => { S.marks = !S.marks; $('t-marks').setAttribute('aria-pressed', String(S.marks)); render({ keepList: true }); });
@@ -673,6 +677,8 @@ function onSelect(pid) {
   markSel(); render({ keepList: true }); scrollSel();
 }
 function scrollSel() { const el = document.querySelector('#pieces .pc.sel, #zones .zr.sel'); if (el) el.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }
+/* La rotation automatique ne repart que si on la relance avec le bouton ⟳ */
+function onAuto(on) { S.auto = !!on; if (gl) S3.setAuto(S.auto); $('auto').setAttribute('aria-pressed', String(S.auto)); save(); }
 function onDemo(run) {
   const c = $('demo-cap');
   $('stage').classList.toggle('demo', !!run);
@@ -680,11 +686,59 @@ function onDemo(run) {
   c.innerHTML = '<b>' + esc(run.label) + '</b>' + esc(run.txt); c.hidden = false;
 }
 
+/* ---------- Réglages personnels : lien à partager, accueil ---------- */
+const SITE = 'https://melvini-droid.github.io/sweet-spot/';
+function packLink() {
+  const o = { v: 1, base: S.base, pieces: S.pieces.map(p => { const q = Object.assign({}, p); delete q.id; return q; }), player: S.player, goals: S.goals, gmax: S.gmax, swmax: S.swmax };
+  const bytes = new TextEncoder().encode(JSON.stringify(o));
+  let bin = ''; bytes.forEach(b => { bin += String.fromCharCode(b); });
+  const here = /github\.io$|^localhost$|^127\./.test(location.hostname) ? location.origin + location.pathname : SITE;
+  return here + '#r=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function readLink() {
+  const m = location.hash.match(/^#r=([\w-]+)/); if (!m) return null;
+  try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+  try {
+    const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
+    const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
+    return o && o.base && Array.isArray(o.pieces) ? o : null;
+  } catch (e) { return null; }
+}
+function renderWelcome() {
+  const w = $('welcome'); w.hidden = !S.welcome; if (!S.welcome) return;
+  $('w-rk').innerHTML = D.CATALOG.map(c => '<option value="' + c.k + '"' + (c.k === S.base.key ? ' selected' : '') + '>' + esc(catName(c)) + '</option>').join('');
+  $('w-lvl').innerHTML = C.LEVELS.map(l => '<option' + (l === S.player.level ? ' selected' : '') + '>' + l + '</option>').join('');
+}
+function bindMine() {
+  $('w-ok').addEventListener('click', () => {
+    const c = D.CATALOG.find(q => q.k === $('w-rk').value);
+    if (c && c.k !== S.base.key) { S.base = catBase(c); rebuild(); fillRk(); }
+    S.player.level = $('w-lvl').value; S.welcome = false;
+    const lv = $('lvl'); if (lv) lv.value = S.player.level;
+    render();
+  });
+  $('share').addEventListener('click', () => {
+    const url = packLink(), o = $('share-out');
+    const done = ok => { o.innerHTML = ok ? 'Lien copié. Colle-le dans un message ou dans ton navigateur sur un autre appareil.' : 'Copie ce lien : <input class="in" readonly value="' + esc(url) + '" onclick="this.select()">'; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
+  });
+  $('reset-all').addEventListener('click', () => {
+    if (!confirm('Effacer tous tes réglages sur cet appareil (raquette, plomb, profil) ?')) return;
+    try { localStorage.removeItem(KEY); } catch (e) {}
+    push(); const keep = { auto: S.auto }; S = Object.assign(defaults(), keep); rebuild(); fillRk(); profBuilt = false; render();
+  });
+}
+
 /* ---------- Démarrage ---------- */
 function start(data) {
   let s = valid(data) ? data : null;
   if (!s) { try { const j = JSON.parse(localStorage.getItem(KEY) || 'null'); if (valid(j)) s = j; } catch (e) {} }
+  const had = !!s, lnk = readLink();
   S = s || defaults();
+  if (lnk && (!had || confirm('Ouvrir les réglages de ce lien ? Ils remplacent les tiens sur cet appareil.'))) {
+    Object.assign(S, { base: lnk.base, pieces: lnk.pieces.map(p => Object.assign({}, p, { id: 0 })), player: lnk.player || S.player, goals: lnk.goals || S.goals, gmax: lnk.gmax || S.gmax, swmax: lnk.swmax || S.swmax, welcome: false, ui: 2, sel: null });
+    let n = 1; S.pieces.forEach(p => { p.id = n++; }); S.nid = n;
+  }
   if (!S.player) {
     S.player = JSON.parse(JSON.stringify(D.PLAYER));
     if (S.profile && S.profile.level) S.player.level = S.profile.level;
@@ -699,14 +753,15 @@ function start(data) {
   if (S.ui !== 2) { S.ui = 2; S.tab = 'lead'; const old = S.pieces; S.pieces = []; addPcs(old); }
   if (!Array.isArray(S.goals)) S.goals = ['stability', 'weight', 'spin'];
   if (!S.gmax) S.gmax = 8;
-  G = C.geom(S.base.head, lenCm());
+  G = geomOf(S.base, lenCm());
   if (S3) {
-    try { gl = S3.init($('stage'), { onHover, onPlace, onSelect, onDemo }); } catch (e) { gl = false; }
+    try { gl = S3.init($('stage'), { onHover, onPlace, onSelect, onDemo, onAuto }); } catch (e) { gl = false; }
   }
   if (!gl) { $('nogl').hidden = false; document.querySelectorAll('.s-tools,.s-layers').forEach(el => { el.hidden = true; }); }
   else { S3.setAuto(S.auto); rebuild(); }
   $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); $('t-map').value = S.map; $('sym').checked = S.sym;
-  bind(); fillRk(); compute();
+  $('ver').textContent = 'v' + VERSION; $('ver-note').textContent = 'Sweet Spot version ' + VERSION + ' · ' + VDATE;
+  bind(); bindMine(); fillRk(); compute();
   if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
   selectTab(S.tab || 'lead');
   render();

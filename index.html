@@ -5,6 +5,14 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Sweet Spot</title>
 <meta name="claude:search" content="Atelier 3D pour personnaliser une raquette de tennis : on fait tourner la raquette, on choisit ses objectifs (puissance, précision, stabilité, poids de balle, lift…), Sweet Spot propose où poser le plomb, et des curseurs par emplacement montrent aussitôt l'effet sur la masse, l'équilibre, le swingweight, le twistweight et la zone d'impact. Indices de jeu, adéquation à un profil de joueur, recettes de plomb, optimiseur et comparaison de raquettes du catalogue. Style terre battue lumineuse, panneau blanc arrondi qui flotte sur le court.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#b9502a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sweet Spot">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -53,9 +61,15 @@ p{margin:0}
 .top{display:flex;align-items:center;gap:12px;padding:16px max(20px,env(safe-area-inset-right,0px)) 6px max(20px,env(safe-area-inset-left,0px));background:var(--clay);color:#fff}
 .brand{display:flex;align-items:center;gap:10px;font:800 22px/1 var(--title);letter-spacing:-.02em}
 .brand svg{flex:none}
+.brand .ver{font:600 12px/1 var(--sans);letter-spacing:0;padding:4px 8px;border-radius:999px;background:rgba(28,19,16,.25);margin-left:2px;align-self:center}
 .top .sp{flex:1}
 .top button{background:rgba(28,19,16,.22);border:0;color:#fff;border-radius:999px;min-height:40px;min-width:44px;padding:0 14px;cursor:pointer;font-weight:600;font-size:16px}
 .top button:disabled{opacity:.4;cursor:default}
+.top #install{background:#fff;color:#1c1310}
+.welcome{background:var(--ink);color:var(--panel);border-radius:24px;padding:18px;display:grid;gap:12px}
+.welcome .f{color:inherit;opacity:.9}
+.welcome .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.welcome .muted{color:inherit;opacity:.75}
 .main{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
 @media (min-width:980px){
   .app{height:100%}
@@ -100,16 +114,19 @@ p{margin:0}
 .tip{position:absolute;z-index:4;pointer-events:none;background:#fff;color:#1c1310;border-radius:16px;padding:10px 14px;font-size:13.5px;line-height:1.4;box-shadow:0 14px 34px rgba(70,20,5,.3);width:max-content;max-width:260px}
 .tip b{font-weight:700}
 .tip .k{color:#8a5a45}
-.legend{right:calc(var(--pr) + max(16px,env(safe-area-inset-right,0px)));top:66px;background:rgba(28,19,16,.28);border-radius:16px;padding:10px 12px;font-size:13px;width:200px}
+.legend{right:calc(var(--pr) + max(16px,env(safe-area-inset-right,0px)));top:66px;background:rgba(28,19,16,.3);border-radius:16px;padding:10px 12px;font-size:13px;width:210px}
 .legend .bar{height:8px;border-radius:5px;margin:6px 0 3px;background:linear-gradient(90deg,#1f3fd8,#43b8ff,#f4f6ff,#ffe03d,#ff4d1a)}
 .legend .bar.heat{background:linear-gradient(90deg,rgba(60,120,255,.5),#e1f0ff 60%,#e8ff46 62%,#ffd628)}
 .legend .ends{display:flex;justify-content:space-between;opacity:.9}
+.legend p{margin:6px 0 0;font-size:12.5px;line-height:1.35;opacity:.95}
+.legend .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}
+.legend .dot.y{background:#e8ff46}.legend .dot.v{background:#6b6cf0}
 .stage.duel .legend{display:none}
 .stage.demo .legend{display:none}
 .demo-cap{left:calc((100% - var(--pr)) / 2);translate:-50% 0;top:120px;background:#fff;color:#1c1310;border-radius:20px;padding:12px 18px;text-align:center;box-shadow:0 14px 34px rgba(70,20,5,.3);max-width:260px}
 .demo-cap b{font:700 18px/1.2 var(--title);display:block}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:2}
-@media (min-width:980px) and (max-width:1279px){.legend{display:none}.hud>div{padding:10px 11px}}
+@media (min-width:980px) and (max-width:1279px){.legend{right:auto;left:20px;top:auto;bottom:calc(var(--dockh,170px) + 12px);width:158px;padding:8px 10px}.legend p{font-size:12px}.tag.tw{display:none}.hud>div{padding:10px 11px}}
 @media (max-width:640px){
   .stage{height:clamp(500px,76svh,740px)}
   .s-head{width:auto;right:16px}
@@ -195,7 +212,8 @@ label.f{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--muted)
 .idx{display:grid;gap:9px}
 .idx .r{display:grid;grid-template-columns:112px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14.5px}
 .idx .bar{position:relative;height:12px;border-radius:7px;background:var(--line)}
-.idx .bar i{position:absolute;top:0;bottom:0;left:0;border-radius:7px;background:var(--mine)}
+.idx .bar i{position:absolute;top:0;bottom:0;left:0;border-radius:7px;background:var(--mine);opacity:.92}
+.idx .bar s{position:absolute;top:-3px;bottom:-3px;border-radius:5px;background:color-mix(in srgb,var(--ink) 13%,transparent)}
 .idx .bar u{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--ink);opacity:.55}
 .idx .v{text-align:right;font:700 16px/1 var(--title);font-variant-numeric:tabular-nums}
 .idx .v small{font:600 13px var(--sans);margin-left:4px}
@@ -334,9 +352,10 @@ details.more>*+*{margin-top:10px}
   <header class="top">
     <div class="brand">
       <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="13" cy="11" rx="8.5" ry="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 21 L22 29" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="13" cy="12.5" rx="3.6" ry="4.6" fill="#e6ff45"/></svg>
-      Sweet Spot
+      Sweet Spot<span class="ver" id="ver"></span>
     </div>
     <span class="sp"></span>
+    <button id="install" type="button" hidden>Installer l'appli</button>
     <button id="undo" type="button" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
     <button id="redo" type="button" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
   </header>
@@ -395,6 +414,15 @@ details.more>*+*{margin-top:10px}
 
       <!-- Réglage -->
       <div class="pane" id="p-lead" role="tabpanel" aria-labelledby="tab-lead">
+        <section class="welcome" id="welcome" hidden>
+          <h2>Bienvenue sur Sweet Spot</h2>
+          <p class="small">Choisis ta raquette et ton classement. Tes réglages restent sur ton appareil : personne d'autre ne les voit.</p>
+          <div class="grid2">
+            <label class="f">Ma raquette<select class="in" id="w-rk"></select></label>
+            <label class="f">Mon classement<select class="in" id="w-lvl"></select></label>
+          </div>
+          <div class="row"><button class="btn pri" type="button" id="w-ok">C'est parti</button><span class="muted small">Ensuite : tes objectifs ci-dessous, ton profil sur 10 dans l'onglet Profil.</span></div>
+        </section>
         <section class="sec">
           <header><h2>Ce que je veux</h2><p class="muted small">Choisis un ou plusieurs effets : Sweet Spot calcule où poser le plomb pour les obtenir.</p></header>
           <div class="goals" id="goals" role="group" aria-label="Objectifs"></div>
@@ -411,7 +439,7 @@ details.more>*+*{margin-top:10px}
           <label class="switch small"><input type="checkbox" id="sym" checked> Clic sur le cadre en 3D : poser en paire symétrique</label>
         </section>
         <section class="sec">
-          <header><h2>Impact sur le jeu</h2><p class="muted small">Barre : avec ton plomb. Trait : raquette nue. 50 = moyenne du catalogue.</p></header>
+          <header><h2>Impact sur le jeu</h2><p class="muted small">Barre : avec ton plomb. Trait : ta raquette nue. Bande grise : de la plus faible à la plus forte raquette du catalogue, sans plomb. 50 = la moyenne ; au-delà de la bande, tu dépasses toutes les raquettes de série.</p></header>
           <div class="idx" id="imp"></div>
           <div class="kpis" id="imp-k"></div>
         </section>
@@ -511,6 +539,12 @@ details.more>*+*{margin-top:10px}
           <div class="row"><button class="btn" type="button" id="r-reset">Revenir aux valeurs du catalogue</button></div>
         </section>
         <section class="sec">
+          <header><h2>Mes réglages</h2><p class="muted small">Ils sont enregistrés dans ce navigateur, sur cet appareil. Pour les retrouver ailleurs ou les montrer à quelqu'un, copie un lien qui les contient : celui qui l'ouvre récupère une copie, qu'il peut modifier sans toucher aux tiens.</p></header>
+          <div class="row"><button class="btn pri" type="button" id="share">Copier le lien de mes réglages</button><button class="btn" type="button" id="reset-all">Tout remettre à zéro</button></div>
+          <p class="note" id="share-out" aria-live="polite"></p>
+          <p class="note" id="ver-note"></p>
+        </section>
+        <section class="sec">
           <header><h2>Fiche calculée</h2></header>
           <div class="kpis" id="r-kpis"></div>
         </section>
@@ -521,8 +555,9 @@ details.more>*+*{margin-top:10px}
             <li><span><b>Twistweight</b> : inertie autour de l'axe du manche. Un gramme posé à y cm de l'axe ajoute y² / 1000 : seul le plomb sur les côtés le fait bouger.</span></li>
             <li><span><b>Cordage</b> : depuis une fiche non cordée, Sweet Spot ajoute la masse du cordage (16 g par défaut, 17 g pour ton Black Code 1,25) répartie sur tout le tamis : environ +1 cm d'équilibre, +28 de swingweight et +0,6 de twistweight.</span></li>
             <li><span><b>Recoil</b> : inertie autour du centre de gravité, la stabilité ressentie dans la main.</span></li>
+            <li><span><b>Centre de percussion</b> : le point du tamis où un impact ne secoue presque pas la main (calculé pour une main à 10 cm du bout). Plus il est près de ton point d'impact habituel, un peu sous le centre du tamis, plus la frappe est confortable.</span></li>
             <li><span><b>Zone d'impact</b> : surface du tamis où la restitution apparente dépasse 0,37, à partir de la masse effective au point d'impact (masse, recoil, twistweight) et de la souplesse du tamis.</span></li>
-            <li><span><b>Indices</b> : 50 = moyenne du catalogue. Ce sont des tendances, pas des mesures ; twistweight et rigidité du catalogue sont des ordres de grandeur.</span></li>
+            <li><span><b>Indices</b> : étalonnés sur le catalogue. 50 = la moyenne des raquettes ; un écart-type du catalogue vaut environ 15 points, si bien que les raquettes de série tombent à peu près entre 20 et 80. 0 et 100 ne s'approchent qu'avec un réglage extrême. Ce sont des tendances, pas des mesures.</span></li>
           </ul>
         </section>
       </div>
@@ -534,5 +569,17 @@ details.more>*+*{margin-top:10px}
 <script src="js/data.js"></script>
 <script src="js/scene.js"></script>
 <script src="js/app.js"></script>
+<script>
+/* PWA : mode hors ligne et bouton d'installation (Android, Chrome, Edge ; sur iPhone : Partager, puis « Sur l'écran d'accueil ») */
+(function () {
+  if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost|^http:\/\/127\./.test(location.href)) {
+    try { navigator.serviceWorker.register('sw.js').catch(function () {}); } catch (e) {}
+  }
+  var ev = null, b = document.getElementById('install');
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; b.hidden = false; });
+  b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.hidden = true; }); });
+  addEventListener('appinstalled', function () { b.hidden = true; });
+})();
+</script>
 </body>
 </html>

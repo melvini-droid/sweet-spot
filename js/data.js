@@ -6,8 +6,7 @@
 (function (root) {
 'use strict';
 const CATALOG = [
-  { k: 'head-speed-mp-24', name: 'Head Speed MP', year: '2024', head: 100, mains: 16, crosses: 19, uns: { m: 300, b: 32.0, sw: 299, tw: 15.3 }, ra: 64, beam: 23, mine: true,
-    sm: 17, str: 'Tecnifibre Black Code 1,25' },   // co-polyester 1,25 mm : environ 17 g posés en 16×19 (estimation)
+  { k: 'head-speed-mp-24', name: 'Head Speed MP', year: '2024', head: 100, mains: 16, crosses: 19, uns: { m: 300, b: 32.0, sw: 299, tw: 15.3 }, ra: 64, beam: 23 },
   { k: 'head-speed-mp-26', name: 'Head Speed MP', year: '2026', head: 100, mains: 16, crosses: 19, m: 318, b: 33.0, sw: 329, tw: 13.9, ra: 64 },
   { k: 'head-speed-pro-26', name: 'Head Speed Pro', year: '2026', head: 100, mains: 18, crosses: 20, m: 326, b: 32.0, sw: 328, tw: 13.7, ra: 62 },
   { k: 'head-radical-mp-25', name: 'Head Radical MP', year: '2025', head: 98, mains: 16, crosses: 19, m: 318, b: 33.0, sw: 323, tw: 13.5, ra: 64 },
@@ -29,9 +28,8 @@ const CATALOG = [
   { k: 'tecnifibre-tf40-305', name: 'Tecnifibre TF40 305 V3', year: '2024', head: 98, mains: 16, crosses: 19, m: 320, b: 33.2, sw: 321, tw: 13.1, ra: 64 },
   { k: 'artengo-tr960-cp', name: 'Artengo TR960 Control Pro', year: '', head: 100, mains: 16, crosses: 19, m: 316, b: 32.5, sw: 288, tw: 13.8, ra: 65, est: true }
 ];
-/* Profil de départ, noté sur 10 : 15/4, coup droit puissant qui cherche le lift (ancien frappeur à plat), revers correct,
-   monte au filet sur balle courte, veut jouer plus agressif. Les notes non données (service, retour, physique) partent à 6. */
-const PLAYER = { level: '15/4', s: { fh: 8, bh: 6, serve: 6, ret: 6, vol: 5, phys: 6, move: 6, cons: 6 }, g: { lift: 8, flat: 6, net: 7, aggr: 8, arm: 2 } };
+/* Profil de départ d'un nouveau visiteur : neutre (tout à 5), classement 30/1. Chacun le règle dans l'onglet Profil. */
+const PLAYER = { level: '30/1', s: { fh: 5, bh: 5, serve: 5, ret: 5, vol: 5, phys: 5, move: 5, cons: 5 }, g: { lift: 5, flat: 5, net: 5, aggr: 5, arm: 5 } };
 const FIELDS = [
   ['Mes coups', 's', '0 = gros point faible · 10 = arme', [['fh', 'Coup droit'], ['bh', 'Revers'], ['serve', 'Service'], ['ret', 'Retour'], ['vol', 'Volée']]],
   ['Mon physique', 's', '0 = faible · 10 = excellent', [['phys', 'Force, gabarit'], ['move', 'Déplacement'], ['cons', 'Centrage des frappes']]],
@@ -48,6 +46,10 @@ const RECIPES = [
 /* Ajouts rapides : [libellé, piste, position, paire] */
 const QUICK = [['12h', 'hoop', 0, false], ['10h · 2h', 'hoop', 60, true], ['3h · 9h', 'hoop', 90, true], ['4h · 8h', 'hoop', 120, true], ['6h', 'hoop', 180, false], ['Gorge', 'throat', 0.5, true], ['Cœur', 'axis', 25, false], ['Manche', 'axis', 8, false], ['Capuchon', 'axis', 1, false]];
 const STRINGS = 16;   // masse d'un cordage 16×19 posé, en grammes
-const api = { CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS };
+/* Peintures approximatives (couleurs dominantes du modèle, sans logo). top : haut du tamis ; low : bas du tamis ; throat : gorge et cœur ;
+   stripe : liseré de la gorge ; rim : rainure des œillets ; edge : bords du haut du tamis ; bumper, cap : protège-tête et capuchon ; ring : bague du capuchon. */
+const PAINTS = {};
+const paintOf = k => PAINTS[k] || null;
+const api = { CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Data = api;
 })(typeof self !== 'undefined' ? self : this);
