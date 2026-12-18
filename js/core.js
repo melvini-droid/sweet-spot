@@ -35,6 +35,8 @@ function geom(head, len, o) {
   const g = { head, len, n, shape: o.shape || 'oval', beam: o.beam || 23, a, b, af, bf, rw, rd, tip, xc, hitX: xc - 0.12 * a, shaftTop: 27.5, gripEnd: 17.5 };
   g.ph = 128 * Math.PI / 180; g.j = hoopPt(g, g.ph);
   g.th = [{ x: 27.5, y: 0.8 }, { x: 32.5, y: 1.7 }, { x: g.j.x - 3.6, y: g.j.y * 0.78 }, g.j];
+  /* La forme carrée ne change que le dessin et la position du plomb sur le cadre : le modèle d'impact garde le tamis ovale équivalent */
+  if (n !== 2) g.o = geom(head, len, { beam: o.beam });
   return g;
 }
 /* Point de la ligne moyenne du cadre à l'angle r (0 = 12h, π/2 = 3h), avec un décalage d vers l'intérieur (cm) */
@@ -108,6 +110,7 @@ function computeAll(base, pts) {
 /* Cordage : ms grammes répartis uniformément sur le tamis (ellipse a × b) et centrés en xc.
    Disque elliptique uniforme : variance a²/4 le long du manche, b²/4 en travers. u = valeurs non cordées. */
 function stringUp(u, g, ms) {
+  if (g.o) g = g.o;
   const m = u.m + ms, b = (u.m * u.b + ms * g.xc) / m;
   return { m, b, sw: u.sw + ms / 1000 * ((g.xc - PIVOT) ** 2 + g.a * g.a / 4), tw: u.tw + ms / 1000 * (g.b * g.b / 4), len: u.len };
 }
@@ -146,6 +149,7 @@ function solveLead(m0, b0, sw0, t, xs) {
    Torsion après un impact décentré : ω ∝ (1 + e)·μ·y / TW, μ = masse réduite balle-raquette. */
 function patternOpen(mains, crosses) { return (16 * 19) / (mains * crosses); }
 function dyn(st, g, spec, vRef) {
+  if (g.o) g = g.o;
   const M = st.M / 1000;
   const e0 = 0.845 + 0.0012 * (spec.ra - 65) + 0.03 * (patternOpen(spec.mains, spec.crosses) - 1);
   const me = (x, y) => 1 / (1 / M + (x - st.B) ** 2 / st.RW + y * y / st.TW);

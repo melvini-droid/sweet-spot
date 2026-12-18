@@ -63,7 +63,7 @@ function gripTexture() {
 
 function buildRacket(spec, paintKey) {
   const g = spec.g, P = Object.assign({}, PAINTS[paintKey] || PAINTS.mine, spec.paint || {}), Y0 = g.len / 2, grp = new T.Group(), frame = [], yc = g.xc - Y0;
-  const frameMat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.02, clearcoat: 0.8, clearcoatRoughness: 0.12, envMapIntensity: 0.4, side: T.DoubleSide });
+  const frameMat = new T.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.32, metalness: 0.02, clearcoat: 0.55, clearcoatRoughness: 0.18, envMapIntensity: 0.3, side: T.DoubleSide });
   const matte = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.75, metalness: 0, side: T.DoubleSide });
   const add = (geo, mat, setup) => { const m = new T.Mesh(geo, mat || frameMat); if (setup) setup(m); m.updateMatrix(); grp.add(m); frame.push(m); return m; };
   const hp = r => { const q = C.hoopPt(g, r); return { X: q.y, Y: q.x - Y0 }; };
@@ -160,7 +160,7 @@ function drawStrings(rk, ea, heat) {
   if (heat && ea) {
     const sx = small.getContext('2d'), nx = small.width, ny = small.height, img = sx.createImageData(nx, ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
-      const x = g.xc + as - (j + 0.5) / ny * 2 * as, y = -bs + (i + 0.5) / nx * 2 * bs, c = ramp(ea(x, y)), k = (j * nx + i) * 4;
+      const x = g.xc + as - (j + 0.5) / ny * 2 * as, y = -bs + (i + 0.5) / nx * 2 * bs, go = g.o || g, c = ramp(ea(go.xc + (x - g.xc) * go.a / g.a, y * go.b / g.b)), k = (j * nx + i) * 4;
       img.data[k] = c[0]; img.data[k + 1] = c[1]; img.data[k + 2] = c[2]; img.data[k + 3] = c[3];
     }
     sx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(small, 0, 0, w, h);
@@ -411,7 +411,7 @@ const S3 = {
       R = new T.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
     } catch (e) { return false; }
     R.setPixelRatio(Math.min(2, root.devicePixelRatio || 1));
-    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.ACESFilmicToneMapping; R.toneMappingExposure = 1.08;
+    R.outputEncoding = T.sRGBEncoding; R.toneMapping = T.LinearToneMapping; R.toneMappingExposure = 0.95;
     R.setClearColor(0x000000, 0);
     el.prepend(R.domElement); R.domElement.className = 'gl';
     scene = new T.Scene();

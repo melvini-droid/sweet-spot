@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.1.0', VDATE = '18 décembre 2026';
+const VERSION = '2.2.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -444,7 +444,7 @@ function applyPcs(pcs) {
 /* ---------- Comparer ---------- */
 const CMPM = [
   ['Masse', 'g', r => r.st.M, 1, 290, 345], ['Équilibre', 'pts HL', r => r.st.pts, 1, -2, 10], ['Swingweight', '', r => r.st.SW, 1, 280, 345],
-  ['Twistweight', '', r => r.st.TW, 2, 12.5, 15.8], ['Recoil', '', r => r.st.RW, 1, 115, 185], ['Rigidité', 'RA', r => r.ra, 0, 50, 75],
+  ['Twistweight', '', r => r.st.TW, 2, 13, 16.8], ['Recoil', '', r => r.st.RW, 1, 115, 185], ['Rigidité', 'RA', r => r.ra, 0, 50, 75],
   ['Tamis', 'cm²', r => r.head * C.IN2, 0, 600, 690], ['Vitesse de balle, coup droit', 'km/h', r => r.d.fh, 1, 134, 141.5],
   ['Zone d\'impact efficace', 'cm²', r => r.d.sweet, 0, 80, 165], ['Adéquation à ton jeu', '/100', r => r.fit, 0, 0, 100]
 ];
@@ -495,14 +495,15 @@ function renderCmp() {
 /* ---------- Raquette ---------- */
 function fillRk() {
   const b = S.base;
-  $('r-cat').innerHTML = (D.CATALOG.some(c => c.k === b.key) ? '' : '<option value="">Saisie personnelle</option>') + D.CATALOG.map(c => '<option value="' + c.k + '"' + (c.k === b.key ? ' selected' : '') + '>' + esc(catName(c)) + (c.mine ? ' · ma raquette' : '') + '</option>').join('');
+  $('r-cat').innerHTML = (D.CATALOG.some(c => c.k === b.key) ? '' : '<option value="">Saisie personnelle</option>') + D.CATALOG.map(c => '<option value="' + c.k + '"' + (c.k === b.key ? ' selected' : '') + '>' + esc(catName(c)) + (c.shape === 'iso' ? ' · tamis carré' : '') + '</option>').join('');
   $('r-m').value = b.m; $('r-b').value = b.b; $('r-sw').value = b.sw; $('r-tw').value = b.tw; $('r-ra').value = b.ra; $('r-head').value = b.head;
   $('r-pat').value = b.mains + 'x' + b.crosses; $('r-len').value = String(b.inch);
   $('r-uns').checked = !!b.uns; $('r-sm').value = b.sm; $('r-sm-f').hidden = !b.uns;
 }
 function renderRk() {
   const c = D.CATALOG.find(q => q.k === S.base.key), z = EV.all.before, d = EV.d0;
-  let n = 'Masse, équilibre et swingweight : valeurs publiées cordées. Twistweight et rigidité : ordres de grandeur, à remplacer par tes mesures.';
+  let n = c ? 'Mesures cordées de Tennis Warehouse (masse, équilibre, swingweight, rigidité) et de Tennis Warehouse University (twistweight)' + (c.g0 ? ' ; ' + c.g0 + ' g non cordée annoncés' : '') + '. Remplace-les par tes propres mesures si tu en as.' : 'Saisie personnelle.';
+  if (c && c.twEst) n += ' Twistweight : celui de la version précédente, pas encore mesuré sur celle-ci.';
   if (S.base.uns) n = 'Fiche non cordée' + (c ? ' de la ' + catName(c) : '') + ' : ' + fr(S.base.m, 0) + ' g, équilibre ' + fr(S.base.b, 1) + ' cm, swingweight ' + fr(S.base.sw, 0) + ', twistweight ' + fr(S.base.tw, 1) + '. Sweet Spot y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ').' : '.');
   if (c && c.est) n = 'Valeurs estimées : le fabricant ne publie que la raquette non cordée. ' + n;
   $('r-note').textContent = n;
