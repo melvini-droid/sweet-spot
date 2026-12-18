@@ -1,4 +1,4 @@
-/* TuneLab · cœur physique (fonctions pures, testables sous Node).
+/* Sweet Spot · cœur physique (fonctions pures, testables sous Node).
    Repris de SwingWeight Pro : plomb, swingweight, recoil, twistweight, solveur de plomb.
    Ajouts : masse effective au point d'impact, coefficient de restitution apparent, centre de percussion,
    zone d'impact efficace, indices de jeu, adéquation à un profil de joueur et optimiseur de plomb.
@@ -231,7 +231,7 @@ function optimize(base, g, spec, prof, ref) {
   return res;
 }
 
-/* Recette par objectifs : le joueur choisit des critères (goals), TuneLab cherche le plomb qui les fait le plus monter.
+/* Recette par objectifs : le joueur choisit des critères (goals), Sweet Spot cherche le plomb qui les fait le plus monter.
    Grille sur les emplacements classiques (12h, 10h/2h, 3h/9h, manche), plafonnée en grammes (maxG) et en swingweight (swMax).
    Score = gains sur les objectifs − 0,1 × pertes sur les autres critères − 0,1 par gramme − dépassement du swingweight. */
 const GOAL_ZONES = { top: [0, 1, 2, 3, 4, 5, 6], ten: [0, 0.5, 1, 1.5, 2, 3], side: [0, 0.5, 1, 1.5, 2, 3], grip: [0, 2, 4, 6, 8, 10, 12, 15] };

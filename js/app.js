@@ -1,4 +1,4 @@
-/* TuneLab · interface. Dépend de Core (core.js), Data (data.js) et Scene3D (scene.js, facultatif). */
+/* Sweet Spot · interface. Dépend de Core (core.js), Data (data.js) et Scene3D (scene.js, facultatif). */
 {
 const C = window.Core, D = window.Data, S3 = window.Scene3D;
 const $ = id => document.getElementById(id);
@@ -499,7 +499,7 @@ function fillRk() {
 function renderRk() {
   const c = D.CATALOG.find(q => q.k === S.base.key), z = EV.all.before, d = EV.d0;
   let n = 'Masse, équilibre et swingweight : valeurs publiées cordées. Twistweight et rigidité : ordres de grandeur, à remplacer par tes mesures.';
-  if (c && c.mine) n = 'Fiche de ta Head Speed MP 2024 : 300 g non cordée, équilibre 32 cm, inertie 299, twistweight 15,3, RA 64, profil 23 mm, 68,5 cm. TuneLab y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ', masse estimée pour un co-polyester de 1,25 mm).' : '.');
+  if (c && c.mine) n = 'Fiche de ta Head Speed MP 2024 : 300 g non cordée, équilibre 32 cm, inertie 299, twistweight 15,3, RA 64, profil 23 mm, 68,5 cm. Sweet Spot y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ', masse estimée pour un co-polyester de 1,25 mm).' : '.');
   if (c && c.est) n = 'Valeurs estimées : le fabricant ne publie que la raquette non cordée. ' + n;
   $('r-note').textContent = n;
   const pl = Math.abs(z.pts) < 0.05 ? 'neutre' : fr(Math.abs(z.pts), 1) + (z.pts > 0 ? ' pts HL' : ' pts HH');

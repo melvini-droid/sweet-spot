@@ -1,4 +1,4 @@
-/* TuneLab · catalogue de raquettes (valeurs nominales cordées, 27 pouces).
+/* Sweet Spot · catalogue de raquettes (valeurs nominales cordées, 27 pouces).
    m : masse cordée (g) · b : équilibre (cm depuis le talon) · sw, tw : kg·cm² · ra : rigidité · head : po² · mains×crosses : plan de cordage.
    uns : fiche non cordée (fabricant) ; l'application en déduit m, b, sw et tw cordés avec un cordage de STRINGS grammes.
    Autres raquettes : masse, équilibre et swingweight publiés cordés, repris de SwingWeight Pro (source Tennis Warehouse) ;

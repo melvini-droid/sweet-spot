@@ -1,4 +1,4 @@
-/* TuneLab · scène 3D (Three.js r147, build UMD).
+/* Sweet Spot · scène 3D (Three.js r147, build UMD).
    Repère : 1 unité = 1 cm. X = écart latéral (côté 3h positif), Y = long de la raquette (centrée), Z = normale au tamis.
    La raquette est construite par balayage d'une section arrondie le long de la ligne moyenne du cadre (core.geom). */
 (function (root) {

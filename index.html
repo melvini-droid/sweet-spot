@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TuneLab</title>
-<meta name="claude:search" content="Atelier 3D pour personnaliser une raquette de tennis : on fait tourner la raquette, on choisit ses objectifs (puissance, précision, stabilité, poids de balle, lift…), TuneLab propose où poser le plomb, et des curseurs par emplacement montrent aussitôt l'effet sur la masse, l'équilibre, le swingweight, le twistweight et la zone d'impact. Indices de jeu, adéquation à un profil de joueur, recettes de plomb, optimiseur et comparaison de raquettes du catalogue. Style terre battue lumineuse, panneau blanc arrondi qui flotte sur le court.">
+<title>Sweet Spot</title>
+<meta name="claude:search" content="Atelier 3D pour personnaliser une raquette de tennis : on fait tourner la raquette, on choisit ses objectifs (puissance, précision, stabilité, poids de balle, lift…), Sweet Spot propose où poser le plomb, et des curseurs par emplacement montrent aussitôt l'effet sur la masse, l'équilibre, le swingweight, le twistweight et la zone d'impact. Indices de jeu, adéquation à un profil de joueur, recettes de plomb, optimiseur et comparaison de raquettes du catalogue. Style terre battue lumineuse, panneau blanc arrondi qui flotte sur le court.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -333,8 +333,8 @@ details.more>*+*{margin-top:10px}
 <div class="app">
   <header class="top">
     <div class="brand">
-      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="13" cy="11" rx="8.5" ry="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 21 L22 29" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="7" r="4" fill="#e6ff45"/></svg>
-      TuneLab
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="13" cy="11" rx="8.5" ry="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 21 L22 29" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><ellipse cx="13" cy="12.5" rx="3.6" ry="4.6" fill="#e6ff45"/></svg>
+      Sweet Spot
     </div>
     <span class="sp"></span>
     <button id="undo" type="button" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
@@ -396,7 +396,7 @@ details.more>*+*{margin-top:10px}
       <!-- Réglage -->
       <div class="pane" id="p-lead" role="tabpanel" aria-labelledby="tab-lead">
         <section class="sec">
-          <header><h2>Ce que je veux</h2><p class="muted small">Choisis un ou plusieurs effets : TuneLab calcule où poser le plomb pour les obtenir.</p></header>
+          <header><h2>Ce que je veux</h2><p class="muted small">Choisis un ou plusieurs effets : Sweet Spot calcule où poser le plomb pour les obtenir.</p></header>
           <div class="goals" id="goals" role="group" aria-label="Objectifs"></div>
           <div class="lims">
             <label class="lim"><span>Plomb max <b id="gmax-v">8 g</b></span><input type="range" id="gmax" min="2" max="20" step="1"></label>
@@ -495,7 +495,7 @@ details.more>*+*{margin-top:10px}
         <section class="sec">
           <header><h2>Ma raquette</h2><p class="muted small">Sans plomb ni surgrip ajouté. Pars du catalogue puis remplace par tes propres valeurs ; une fiche fabricant est en général non cordée.</p></header>
           <label class="f">Modèle du catalogue<select class="in" id="r-cat"></select></label>
-          <label class="switch"><input type="checkbox" id="r-uns"> Valeurs non cordées (fiche fabricant) : TuneLab ajoute le cordage</label>
+          <label class="switch"><input type="checkbox" id="r-uns"> Valeurs non cordées (fiche fabricant) : Sweet Spot ajoute le cordage</label>
           <div class="grid2">
             <label class="f" id="r-sm-f">Masse du cordage (g)<input class="in" id="r-sm" type="number" step="0.5" inputmode="decimal"></label>
             <label class="f">Masse (g)<input class="in" id="r-m" type="number" step="0.5" inputmode="decimal"></label>
@@ -519,7 +519,7 @@ details.more>*+*{margin-top:10px}
           <ul class="tips small">
             <li><span><b>Swingweight</b> : inertie autour d'un axe à 10 cm du talon, dans le plan du tamis. Un gramme posé à x cm ajoute (x − 10)² / 1000.</span></li>
             <li><span><b>Twistweight</b> : inertie autour de l'axe du manche. Un gramme posé à y cm de l'axe ajoute y² / 1000 : seul le plomb sur les côtés le fait bouger.</span></li>
-            <li><span><b>Cordage</b> : depuis une fiche non cordée, TuneLab ajoute la masse du cordage (16 g par défaut, 17 g pour ton Black Code 1,25) répartie sur tout le tamis : environ +1 cm d'équilibre, +28 de swingweight et +0,6 de twistweight.</span></li>
+            <li><span><b>Cordage</b> : depuis une fiche non cordée, Sweet Spot ajoute la masse du cordage (16 g par défaut, 17 g pour ton Black Code 1,25) répartie sur tout le tamis : environ +1 cm d'équilibre, +28 de swingweight et +0,6 de twistweight.</span></li>
             <li><span><b>Recoil</b> : inertie autour du centre de gravité, la stabilité ressentie dans la main.</span></li>
             <li><span><b>Zone d'impact</b> : surface du tamis où la restitution apparente dépasse 0,37, à partir de la masse effective au point d'impact (masse, recoil, twistweight) et de la souplesse du tamis.</span></li>
             <li><span><b>Indices</b> : 50 = moyenne du catalogue. Ce sont des tendances, pas des mesures ; twistweight et rigidité du catalogue sont des ordres de grandeur.</span></li>
