@@ -180,20 +180,22 @@ const SCALE = { ball: 4, vol: 2.5, stab: 0.04, sweet: 30, sw: 15, m: 10, tw: 0.7
 function features(st, dy, spec) {
   return { ball: dy.fhSame, vol: dy.vol, stab: dy.stab, sweet: dy.sweet, sw: st.SW, m: st.M, tw: st.TW, ra: spec.ra, head: spec.head, dense: spec.mains * spec.crosses, hl: st.pts, hs: dy.hs, cop: Math.abs(dy.copGap), me: dy.meC * 1000 };
 }
-/* Score brut de chaque critère : combinaison d'écarts à la moyenne du catalogue */
+/* Pondérations recoupées en décembre 2026 avec les notes labo d'Extreme Tennis (16 raquettes, corrélation de rang) :
+   puissance 0,85 · stabilité 0,88 · contrôle 0,76 · maniabilité 0,67 · tolérance 0,60 ; confort et spin divergent (leur confort se mesure aux vibrations).
+   Score brut de chaque critère : combinaison d'écarts à la moyenne du catalogue */
 function composite(f, mf) {
   const z = {}; for (const k in SCALE) z[k] = (f[k] - mf[k]) / SCALE[k];
   const t = v => v;
   return {
     power: t(0.8 * z.ball + 0.25 * z.sweet + 0.15 * z.head),
     control: t(0.4 * z.dense - 0.35 * z.head + 0.25 * z.stab + 0.15 * z.m - 0.25 * z.ball - 0.15 * z.ra),
-    stability: t(0.45 * z.tw + 0.3 * z.m + 0.25 * z.sw + 0.25 * z.stab),
+    stability: t(0.45 * z.tw + 0.3 * z.m + 0.25 * z.sw + 0.25 * z.stab + 0.25 * z.ra),
     weight: t(0.45 * z.sw + 0.3 * z.me + 0.15 * z.m),
     spin: t(0.55 * z.hs - 0.5 * z.dense + 0.2 * z.head),
     maneuver: t(-0.75 * z.sw - 0.2 * z.m + 0.2 * z.hl),
     comfort: t(0.35 * z.m - 0.5 * z.ra + 0.25 * z.stab - 0.3 * z.cop + 0.1 * z.sweet),
     volley: t(0.35 * z.vol + 0.35 * z.stab + 0.25 * z.tw - 0.3 * z.sw + 0.15 * z.hl),
-    forgive: t(0.6 * z.sweet + 0.35 * z.stab + 0.2 * z.tw)
+    forgive: t(0.45 * z.sweet + 0.25 * z.stab + 0.45 * z.tw)
   };
 }
 /* Étalonnage sur le catalogue : 50 = moyenne des raquettes, un écart-type du catalogue ≈ 15 points.

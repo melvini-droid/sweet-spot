@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.2.0', VDATE = '18 décembre 2026';
+const VERSION = '2.3.0', VDATE = '18 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -463,6 +463,9 @@ function renderCmp() {
     const v = f(r), p = Math.max(3, Math.min(100, (v - lo) / (hi - lo) * 100));
     return '<div class="b"><div><i style="width:' + p.toFixed(1) + '%;background:' + r.col + '"></i></div><em>' + fr(v, dd) + '</em></div>';
   }).join('') + '</div>').join('');
+  // Notes labo Extreme Tennis (raquettes nues)
+  const xl = [[S.base.key, 'var(--mine)'], [S.cmp[0], 'var(--cmpa)'], [S.cmp[1], 'var(--cmpb)']].filter(([k]) => D.XT[k]).map(([k, col]) => ({ col, v: q => D.XT[k][q] }));
+  $('c-xt').innerHTML = xl.length ? xtBars(xl) : '<p class="muted">Aucune de ces raquettes n\'a de test labo Extreme Tennis.</p>';
   // Rapprocher de B
   const o = $('c-match');
   if (!ca) { o.textContent = 'Choisis une raquette B.'; return; }
@@ -492,6 +495,21 @@ function renderCmp() {
   o.innerHTML = h;
 }
 
+/* ---------- Labo Extreme Tennis ---------- */
+const XL = [['pw', 'Puissance', 'power'], ['ct', 'Contrôle', 'control'], ['st', 'Stabilité', 'stability'], ['mn', 'Maniabilité', 'maneuver'], ['tl', 'Tolérance', 'forgive'], ['sp', 'Prise d\'effet', 'spin'], ['cf', 'Confort', 'comfort']];
+function xtBars(list) {
+  return XL.map(([k, l]) => '<div class="m"><div class="t">' + l + '</div>' + list.map(r => {
+    const v = r.v(k), p = Math.max(3, Math.min(100, v));
+    return '<div class="b"><div><i style="width:' + p.toFixed(1) + '%;background:' + r.col + '"></i></div><em>' + fr(v, 0) + '</em></div>';
+  }).join('') + '</div>').join('');
+}
+function renderXt() {
+  const x = D.XT[S.base.key], o = $('xt');
+  if (!x) { o.innerHTML = '<p class="muted">Pas de test labo Extreme Tennis pour ce modèle (ils ne testent pas les Babolat adultes, la Blade 100 v9 ni l\'Artengo).</p>'; return; }
+  o.innerHTML = '<p class="small">Non cordée : inertie <b>' + fr(x.sw, 0) + '</b> · twistweight <b>' + fr(x.tw, 1) + '</b> · RA <b>' + x.ra + '</b> · plow-through <b>' + fr(x.pt, 1) + ' %</b> · <a href="' + esc(x.url) + '" target="_blank" rel="noopener">fiche Extreme Tennis</a></p>' +
+    xtBars([{ col: 'var(--cmpa)', v: k => x[k] }, { col: 'var(--mine)', v: k => EV.i0[XL.find(q => q[0] === k)[2]] }]);
+}
+
 /* ---------- Raquette ---------- */
 function fillRk() {
   const b = S.base;
@@ -509,6 +527,7 @@ function renderRk() {
   $('r-note').textContent = n;
   const pl = Math.abs(z.pts) < 0.05 ? 'neutre' : fr(Math.abs(z.pts), 1) + (z.pts > 0 ? ' pts HL' : ' pts HH');
   const str = S.base.uns ? [['Masse cordée', fr(z.M, 1), 'g'], ['Équilibre cordé', fr(z.B, 1), 'cm'], ['Swingweight cordé', fr(z.SW, 1), ''], ['Twistweight cordé', fr(z.TW, 2), '']] : [];
+  renderXt();
   $('r-kpis').innerHTML = str.concat([['Points d\'équilibre', pl, ''], ['Recoil', fr(z.RW, 1), ''], ['Centre de percussion', fr(z.cop, 1), 'cm'], ['Masse effective au centre', fr(d.meC * 1000, 0), 'g'], ['Zone d\'impact efficace', fr(d.sweet, 0), 'cm²'], ['Surface du tamis', fr(S.base.head * C.IN2, 0), 'cm²']])
     .map(([l, v, u]) => '<div class="kpi"><div class="l">' + l + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div></div>').join('');
 }

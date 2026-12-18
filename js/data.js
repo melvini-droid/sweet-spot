@@ -96,6 +96,27 @@ const PAINTS = {
   'artengo-tr960-cp': P('#25272b', '#25272b', '#25272b', '#8a8f96', '#8a8f96')
 };
 const paintOf = k => PAINTS[k] || null;
-const api = { CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
+/* Tests en labo d'Extreme Tennis (extreme-tennis.fr, « X-Compare »), relevés en décembre 2026. Raquette NON cordée.
+   sw, tw : inertie et twistweight non cordés (leur méthode, différente de Tennis Warehouse) · ra · pt : plow-through (%)
+   Notes sur 100 (formule non publiée) : pw puissance, ct contrôle, cf confort, sp prise d'effet, tl tolérance, mn maniabilité, st stabilité. */
+const XT = {
+  'head-speed-mp-24': {"sw": 299, "tw": 15.3, "ra": 64, "pt": 21.5, "pw": 80, "ct": 68, "cf": 68, "sp": 76, "tl": 68, "mn": 58, "st": 79, "url": "https://www.extreme-tennis.fr/fr/head-speed/18416-raquette-head-speed-mp-2024-300g.html"},
+  'head-speed-mp-26': {"sw": 296, "tw": 15.2, "ra": 63, "pt": 20.9, "pw": 78, "ct": 69, "cf": 68, "sp": 76, "tl": 68, "mn": 60, "st": 77, "url": "https://www.extreme-tennis.fr/fr/head-speed/22656-raquette-head-speed-mp-2026-300g.html"},
+  'head-extreme-mp-26': {"sw": 289, "tw": 15.8, "ra": 67, "pt": 19.6, "pw": 84, "ct": 61, "cf": 61, "sp": 81, "tl": 69, "mn": 64, "st": 80, "url": "https://www.extreme-tennis.fr/fr/raquette-de-tennis/24000-raquette-head-extreme-mp-2026-300g.html"},
+  'head-radical-mp-25': {"sw": 286, "tw": 15.9, "ra": 65, "pt": 19.0, "pw": 74, "ct": 72, "cf": 64, "sp": 61, "tl": 66, "mn": 66, "st": 79, "url": "https://www.extreme-tennis.fr/fr/head-radical/21550-raquette-head-radical-mp-2025-300g.html"},
+  'head-boom-mp-26': {"sw": 285, "tw": 15.2, "ra": 64, "pt": 18.7, "pw": 80, "ct": 63, "cf": 66, "sp": 77, "tl": 68, "mn": 71, "st": 72, "url": "https://www.extreme-tennis.fr/fr/raquettes-head-boom/23312-raquette-head-boom-mp-2026-295g.html"},
+  'wilson-defyer100-26': {"sw": 291, "tw": 14.8, "ra": 65, "pt": 19.9, "pw": 83, "ct": 62, "cf": 64, "sp": 82, "tl": 66, "mn": 66, "st": 73, "url": "https://www.extreme-tennis.fr/fr/raquettes-wilson-defyer/23951-raquette-wilson-defyer-100.html"},
+  'yonex-percept100': {"sw": 290, "tw": 16.3, "ra": 67, "pt": 19.8, "pw": 74, "ct": 73, "cf": 66, "sp": 76, "tl": 75, "mn": 63, "st": 82, "url": "https://www.extreme-tennis.fr/fr/raquettes-yonex-percept/21997-raquette-yonex-percept-100-midnight-navy-300g.html"},
+  'yonex-vcore100-26': {"sw": 296, "tw": 15.8, "ra": 67, "pt": 20.9, "pw": 82, "ct": 66, "cf": 68, "sp": 81, "tl": 74, "mn": 60, "st": 83, "url": "https://www.extreme-tennis.fr/fr/yonex-vcore/22641-raquette-yonex-vcore-100-2026-300g.html"},
+  'yonex-ezone100-25': {"sw": 289, "tw": 16.2, "ra": 69, "pt": 19.6, "pw": 87, "ct": 56, "cf": 66, "sp": 76, "tl": 75, "mn": 64, "st": 92, "url": "https://www.extreme-tennis.fr/fr/yonex-ezone/20331-raquette-yonex-ezone-100-2025-300g.html"},
+  'wilson-blade100-v10': {"sw": 291, "tw": 15.3, "ra": 62, "pt": 20.0, "pw": 70, "ct": 76, "cf": 61, "sp": 76, "tl": 68, "mn": 63, "st": 75, "url": "https://www.extreme-tennis.fr/fr/wilson-blade/23679-raquette-wilson-blade-100-v10-300g.html"},
+  'wilson-ultra100-v5': {"sw": 297, "tw": 15.3, "ra": 67, "pt": 21.1, "pw": 88, "ct": 59, "cf": 60, "sp": 76, "tl": 68, "mn": 60, "st": 80, "url": "https://www.extreme-tennis.fr/fr/wilson-ultra/21670-raquette-wilson-ultra-100-v5-300g.html"},
+  'wilson-clash100-v3': {"sw": 287, "tw": 15.6, "ra": 57, "pt": 19.0, "pw": 70, "ct": 75, "cf": 81, "sp": 77, "tl": 72, "mn": 70, "st": 70, "url": "https://www.extreme-tennis.fr/fr/raquettes-wilson-clash/20383-raquette-wilson-clash-100-v3-295g.html"},
+  'tecnifibre-tfight-300': {"sw": 290, "tw": 16.6, "ra": 66, "pt": 19.8, "pw": 78, "ct": 70, "cf": 68, "sp": 76, "tl": 71, "mn": 63, "st": 81, "url": "https://www.extreme-tennis.fr/fr/raquettes-tecnifibre-t-fight/20948-raquette-tecnifibre-t-fight-300-300g.html"},
+  'dunlop-sx300-25': {"sw": 286, "tw": 16.2, "ra": 71, "pt": 19.0, "pw": 87, "ct": 58, "cf": 68, "sp": 81, "tl": 69, "mn": 66, "st": 83, "url": "https://www.extreme-tennis.fr/fr/dunlop-sx/20376-raquette-dunlop-sx-300-2025-300g.html"},
+  'dunlop-fx500-25': {"sw": 292, "tw": 16.5, "ra": 69, "pt": 20.2, "pw": 88, "ct": 60, "cf": 58, "sp": 76, "tl": 71, "mn": 62, "st": 83, "url": "https://www.extreme-tennis.fr/fr/dunlop-fx/22359-raquette-dunlop-fx-500-2026-300g.html"},
+  'prince-ripcord100-300': {"sw": 304, "tw": 15.9, "ra": 68, "pt": 22.2, "pw": 91, "ct": 61, "cf": 65, "sp": 82, "tl": 70, "mn": 58, "st": 84, "url": "https://www.extreme-tennis.fr/fr/raquettes-prince-ripcord/21362-raquette-prince-ripcord-100-300g.html"}
+};
+const api = { XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Data = api;
 })(typeof self !== 'undefined' ? self : this);
