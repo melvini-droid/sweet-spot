@@ -1,0 +1,538 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TuneLab</title>
+<meta name="claude:search" content="Atelier 3D pour personnaliser une raquette de tennis : on fait tourner la raquette, on choisit ses objectifs (puissance, précision, stabilité, poids de balle, lift…), TuneLab propose où poser le plomb, et des curseurs par emplacement montrent aussitôt l'effet sur la masse, l'équilibre, le swingweight, le twistweight et la zone d'impact. Indices de jeu, adéquation à un profil de joueur, recettes de plomb, optimiseur et comparaison de raquettes du catalogue. Style terre battue lumineuse, panneau blanc arrondi qui flotte sur le court.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:light-dark(#b9502a,#7e3418);
+  --panel:light-dark(#ffffff,#1d1411);
+  --soft:light-dark(#fbeee8,#2b1c15);
+  --ink:light-dark(#1c1310,#f7ede8);
+  --muted:light-dark(#6b564c,#c7ada0);
+  --line:light-dark(#efe1d9,#3d2a20);
+  --accent:light-dark(#b0401a,#ff9468);
+  --on-accent:light-dark(#ffffff,#1c0d06);
+  --mine:light-dark(#c2461b,#ff9468);
+  --base:light-dark(#9a8a80,#8f7c72);
+  --cmpa:light-dark(#2f62e6,#82a9ff);
+  --cmpb:light-dark(#0b8b79,#43d6bf);
+  --good:light-dark(#0a7a53,#52dba6);
+  --bad:light-dark(#c3264b,#ff8098);
+  --clay:light-dark(#b9502a,#7e3418);
+  --clay2:light-dark(#a3441f,#64280f);
+  --ball:#eaff4d;
+  --title:Sora,"Segoe UI",system-ui,sans-serif;
+  --sans:Inter,system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+  --pr:0px;
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans);overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;color:inherit}
+h1,h2,h3{margin:0;line-height:1.05;font-weight:700}
+h2{font:700 24px/1.1 var(--title);letter-spacing:-.02em}
+h3{font:700 17px/1.2 var(--title);letter-spacing:-.01em}
+p{margin:0}
+.num{font-family:var(--title);font-variant-numeric:tabular-nums;letter-spacing:-.02em}
+.muted{color:var(--muted)}
+.small{font-size:13.5px}
+[hidden]{display:none!important}
+:focus-visible{outline:3px solid var(--ball);outline-offset:2px}
+.panel :focus-visible{outline-color:var(--accent)}
+
+/* ---- Structure : la terre battue occupe tout l'écran, le panneau flotte à droite ---- */
+.app{display:grid;grid-template-rows:auto 1fr;min-height:100%;background:var(--clay)}
+.top{display:flex;align-items:center;gap:12px;padding:16px max(20px,env(safe-area-inset-right,0px)) 6px max(20px,env(safe-area-inset-left,0px));background:var(--clay);color:#fff}
+.brand{display:flex;align-items:center;gap:10px;font:800 22px/1 var(--title);letter-spacing:-.02em}
+.brand svg{flex:none}
+.top .sp{flex:1}
+.top button{background:rgba(28,19,16,.22);border:0;color:#fff;border-radius:999px;min-height:40px;min-width:44px;padding:0 14px;cursor:pointer;font-weight:600;font-size:16px}
+.top button:disabled{opacity:.4;cursor:default}
+.main{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
+@media (min-width:980px){
+  .app{height:100%}
+  .main{min-height:0}
+  .stage{height:auto!important;--pr:476px}
+  .panel{position:absolute;top:8px;right:20px;bottom:20px;width:440px;overflow-y:auto;border-radius:28px;box-shadow:0 30px 60px rgba(70,20,5,.32);z-index:6;overscroll-behavior:contain}
+}
+
+/* ---- Scène ---- */
+.stage{position:relative;height:clamp(440px,64svh,700px);overflow:hidden;color:#fff;
+  background:radial-gradient(ellipse 50% 45% at calc(50% - var(--pr) / 2) 42%,rgba(255,236,220,.2),transparent 70%),var(--clay);touch-action:none;user-select:none;-webkit-user-select:none}
+.stage .court{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.stage canvas.gl{position:absolute;inset:0;width:100%;height:100%;display:block;cursor:grab;z-index:1}
+.stage canvas.gl:active{cursor:grabbing}
+.ov{position:absolute;z-index:3}
+.s-head{left:max(20px,env(safe-area-inset-left,0px));top:10px;width:max(200px,calc(100% - var(--pr) - 300px));max-width:520px;pointer-events:none}
+.s-head h1{font:800 clamp(30px,3.3vw,56px)/.98 var(--title);letter-spacing:-.03em}
+.s-head p{font-size:15px;font-weight:500;margin-top:8px;line-height:1.4}
+.chip{display:inline-flex;align-items:center;gap:6px;margin-top:12px;padding:5px 12px;border-radius:999px;background:rgba(28,19,16,.28);font-size:13.5px;font-weight:600}
+.chip i{width:9px;height:9px;border-radius:50%;background:var(--ball);display:inline-block}
+.s-tools{right:calc(var(--pr) + max(16px,env(safe-area-inset-right,0px)));top:10px;display:flex;gap:6px;justify-content:flex-end;padding:5px;border-radius:999px;background:rgba(28,19,16,.22)}
+.dock{left:0;right:var(--pr);bottom:0;display:flex;flex-direction:column;gap:10px;pointer-events:none;padding-bottom:16px}
+.dock>*{pointer-events:auto}
+.s-layers{display:flex;flex-wrap:wrap;gap:6px;padding:0 max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));overflow-x:auto;scrollbar-width:none}
+.pill{flex:none;display:inline-flex;align-items:center;gap:7px;min-height:40px;padding:0 15px;border-radius:999px;border:0;background:rgba(28,19,16,.24);color:#fff;font-size:14px;font-weight:600;cursor:pointer;white-space:nowrap}
+.s-tools .pill{background:transparent}
+.pill[aria-pressed=true],.s-tools .pill[aria-pressed=true]{background:#fff;color:#1c1310}
+.pill select{background:transparent;border:0;color:inherit;font-weight:600;font-size:14px;padding:0;cursor:pointer}
+.pill select option{color:#1c1310}
+.pill.sq{width:40px;padding:0;justify-content:center}
+.hud{display:flex;gap:8px;padding:0 max(20px,env(safe-area-inset-right,0px)) 0 max(20px,env(safe-area-inset-left,0px));overflow-x:auto;scrollbar-width:none}
+.hud div{flex:1 0 100px}
+.hud>div{padding:12px 14px;border-radius:18px;background:rgba(28,19,16,.26)}
+.hud .l{font-size:13px;font-weight:600;opacity:.9}
+.hud .v{font:700 clamp(20px,1.9vw,26px)/1.05 var(--title);font-variant-numeric:tabular-nums;letter-spacing:-.02em;margin-top:4px;white-space:nowrap}
+.hud .v small{font-size:14px;opacity:.8;margin-left:3px;font-weight:600}
+.hud .d{font-size:13px;font-weight:700;margin-top:3px;color:var(--ball);min-height:18px;white-space:nowrap}
+.hud .d.z{color:rgba(255,255,255,.78);font-weight:500}
+.tag{position:absolute;z-index:2;pointer-events:none;font-size:13px;font-weight:600;padding:4px 10px;border-radius:999px;background:rgba(28,19,16,.6);color:#fff;white-space:nowrap;translate:-50% -170%;transition:opacity .2s;opacity:0}
+.tag.sw{translate:8px -50%}.tag.tw{translate:calc(-100% - 14px) -50%}.tag.n1,.tag.n2{translate:-50% -115%;font:700 16px/1.1 var(--title);background:rgba(28,19,16,.5)}
+.tag.cop{translate:12px -50%}.tag.cg{translate:12px -50%;color:var(--ball)}
+.tip{position:absolute;z-index:4;pointer-events:none;background:#fff;color:#1c1310;border-radius:16px;padding:10px 14px;font-size:13.5px;line-height:1.4;box-shadow:0 14px 34px rgba(70,20,5,.3);width:max-content;max-width:260px}
+.tip b{font-weight:700}
+.tip .k{color:#8a5a45}
+.legend{right:calc(var(--pr) + max(16px,env(safe-area-inset-right,0px)));top:66px;background:rgba(28,19,16,.28);border-radius:16px;padding:10px 12px;font-size:13px;width:200px}
+.legend .bar{height:8px;border-radius:5px;margin:6px 0 3px;background:linear-gradient(90deg,#1f3fd8,#43b8ff,#f4f6ff,#ffe03d,#ff4d1a)}
+.legend .bar.heat{background:linear-gradient(90deg,rgba(60,120,255,.5),#e1f0ff 60%,#e8ff46 62%,#ffd628)}
+.legend .ends{display:flex;justify-content:space-between;opacity:.9}
+.stage.duel .legend{display:none}
+.stage.demo .legend{display:none}
+.demo-cap{left:calc((100% - var(--pr)) / 2);translate:-50% 0;top:120px;background:#fff;color:#1c1310;border-radius:20px;padding:12px 18px;text-align:center;box-shadow:0 14px 34px rgba(70,20,5,.3);max-width:260px}
+.demo-cap b{font:700 18px/1.2 var(--title);display:block}
+.nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:2}
+@media (min-width:980px) and (max-width:1279px){.legend{display:none}.hud>div{padding:10px 11px}}
+@media (max-width:640px){
+  .stage{height:clamp(500px,76svh,740px)}
+  .s-head{width:auto;right:16px}
+  .s-head h1{font-size:34px}
+  .s-head p{font-size:14px}
+  .tag.sw,.tag.tw{display:none}
+  .s-layers,.hud{flex-wrap:nowrap}
+  .s-tools{top:auto;bottom:196px;right:12px;flex-direction:column;align-items:flex-end;background:transparent;padding:0}
+  .s-tools .pill:not(.sq){display:none}
+  .s-tools .pill.sq{background:rgba(28,19,16,.24)}
+  .hud div{flex-basis:104px}
+  .hud .v{font-size:22px}
+  .legend{display:none}
+}
+
+/* ---- Panneau ---- */
+.panel{background:var(--panel);color:var(--ink)}
+@media (max-width:979px){.panel{border-radius:28px 28px 0 0;margin-top:-24px;position:relative;z-index:6}}
+.tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:0;padding:14px 16px 10px;background:var(--panel)}
+.tabs::before{content:"";position:absolute;inset:14px 16px 10px;border-radius:999px;background:var(--soft);z-index:-1}
+.tabs button{min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-weight:600;font-size:15px;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--panel)}
+.pane{padding:14px max(20px,env(safe-area-inset-right,0px)) 40px max(20px,env(safe-area-inset-left,0px));display:grid;gap:26px}
+.sec{display:grid;gap:12px}
+.sec>header{display:flex;align-items:flex-end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.sec>header p{width:100%}
+.card{background:var(--soft);border-radius:20px;padding:16px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:46px;padding:0 20px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:15px;cursor:pointer}
+.btn.pri{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.btn.link{border:0;background:none;color:var(--accent);padding:0 6px}
+.btn.sm{min-height:36px;padding:0 12px;font-size:14px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chips button{min-height:40px;padding:0 13px;border-radius:999px;border:1px solid var(--line);background:var(--panel);font-weight:600;font-size:14px;cursor:pointer}
+.chips button:hover{border-color:var(--accent);color:var(--accent)}
+label.f{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--muted)}
+.in{width:100%;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);padding:0 11px;font-size:16px;color:var(--ink);font-weight:500}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.switch{display:flex;align-items:center;gap:10px;font-size:14.5px;font-weight:600;cursor:pointer;min-height:44px}
+.switch input{width:22px;height:22px;accent-color:var(--accent)}
+
+/* Bandes de plomb */
+.pc{background:var(--soft);border-radius:20px;padding:12px 12px 10px;display:grid;gap:8px;border:2px solid transparent;transition:border-color .2s}
+.pc.sel{border-color:var(--accent)}
+.pc .h{display:flex;align-items:center;gap:8px}
+.pc .h b{font:700 16px/1.2 var(--title);flex:1}
+.pc .x{width:40px;height:40px;border-radius:10px;border:0;background:transparent;color:var(--muted);font-size:22px;cursor:pointer}
+.step{display:inline-flex;align-items:center;border:1px solid var(--line);border-radius:999px;background:var(--panel);overflow:hidden}
+.step button{width:44px;height:44px;border:0;background:transparent;font-size:20px;font-weight:600;cursor:pointer}
+.step input{width:60px;height:44px;border:0;background:transparent;text-align:center;font:700 17px var(--title);color:var(--ink)}
+.pc input[type=range]{width:100%;accent-color:var(--accent);height:32px}
+.fx{font-size:13.5px;color:var(--muted)}
+.fx b{color:var(--ink);font-weight:600}
+.badge{font-size:12.5px;font-weight:700;padding:2px 8px;border-radius:999px;background:var(--ink);color:var(--panel)}
+.empty{border:2px dashed var(--line);border-radius:16px;padding:18px;text-align:center;color:var(--muted)}
+.total{display:flex;align-items:baseline;justify-content:space-between;gap:10px}
+.total .num{font-size:26px;font-weight:700}
+.recipes{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:10px}
+.recipe{display:grid;gap:4px;text-align:left;padding:14px;border-radius:20px;border:1px solid var(--line);background:var(--panel);cursor:pointer}
+.recipe:hover{border-color:var(--accent)}
+.recipe b{font:700 16px/1.2 var(--title)}
+.recipe span{font-size:13.5px;color:var(--muted)}
+.recipe em{font-style:normal;font-size:13.5px;font-weight:600;color:var(--accent)}
+
+/* Tableau d'incidence */
+.inc{display:grid;gap:2px}
+.inc .r{display:grid;grid-template-columns:88px minmax(0,1fr) minmax(0,1fr) 62px;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:13.5px}
+.inc .r.hd{font-weight:600;color:var(--muted);border-bottom:2px solid var(--line)}
+.inc .r b{font-weight:600}
+.hb{display:flex;align-items:center;gap:6px}
+.hb i{display:block;height:9px;border-radius:5px;background:var(--mine);flex:none}
+.hb.tw i{background:var(--cmpa)}
+.hb span{font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* Analyse */
+.fitbox{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center}
+.fitnum{font:800 54px/0.9 var(--title);letter-spacing:-.03em;color:var(--accent)}
+.fitnum small{font-size:22px;color:var(--muted);font-weight:600}
+.meter{position:relative;height:12px;border-radius:7px;background:var(--line);margin-top:8px}
+.meter i{position:absolute;inset:0 auto 0 0;border-radius:7px;background:var(--accent)}
+.meter b{position:absolute;top:-4px;width:3px;height:20px;background:var(--ink);border-radius:2px}
+.idx{display:grid;gap:9px}
+.idx .r{display:grid;grid-template-columns:112px minmax(0,1fr) 64px;gap:10px;align-items:center;font-size:14.5px}
+.idx .bar{position:relative;height:12px;border-radius:7px;background:var(--line)}
+.idx .bar i{position:absolute;top:0;bottom:0;left:0;border-radius:7px;background:var(--mine)}
+.idx .bar u{position:absolute;top:-3px;bottom:-3px;width:3px;border-radius:2px;background:var(--ink);opacity:.55}
+.idx .v{text-align:right;font:700 16px/1 var(--title);font-variant-numeric:tabular-nums}
+.idx .v small{font:600 13px var(--sans);margin-left:4px}
+.up{color:var(--good)}.down{color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.kpi{background:var(--soft);border-radius:18px;padding:12px 14px}
+.kpi .l{font-size:13px;font-weight:600;color:var(--muted)}
+.kpi .v{font:700 22px/1.1 var(--title);letter-spacing:-.02em;font-variant-numeric:tabular-nums;margin-top:3px}
+.kpi .v small{font-size:15px;color:var(--muted);margin-left:3px}
+.kpi .d{font-size:13px;font-weight:700;margin-top:2px}
+.radar{width:100%;max-width:520px;height:auto;display:block;margin:0 auto}
+.arch{background:var(--ink);color:var(--panel);border-radius:22px;padding:18px}
+.arch .k{font-size:13px;font-weight:600;opacity:.75}
+.arch h3{font-size:22px;margin:6px 0 8px}
+.arch p{font-size:15px;opacity:.92}
+.arch .lv{display:inline-block;margin-top:10px;padding:4px 10px;border-radius:999px;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:13.5px}
+.tips{display:grid;gap:10px;margin:0;padding:0;list-style:none}
+.tips li{display:grid;grid-template-columns:26px minmax(0,1fr);gap:8px;font-size:15px}
+.tips li::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--accent);margin-top:6px}
+.tips li b{font-weight:600}
+.swg{position:relative;height:46px;margin-top:6px}
+.swg .trk{position:absolute;left:0;right:0;top:18px;height:10px;border-radius:6px;background:var(--line)}
+.swg .win{position:absolute;top:18px;height:10px;border-radius:6px;background:color-mix(in srgb,var(--good) 45%,transparent)}
+.swg .mk{position:absolute;top:10px;width:4px;height:26px;border-radius:2px;translate:-50% 0}
+.swg .mk span{position:absolute;top:28px;left:50%;translate:-50% 0;font-size:12.5px;font-weight:700;white-space:nowrap}
+.prof{display:grid;gap:6px}
+.prof .r{display:grid;grid-template-columns:96px minmax(0,1fr) 34px;gap:10px;align-items:center;font-size:14.5px}
+.prof input[type=range]{accent-color:var(--accent);height:32px;width:100%}
+
+/* Comparer */
+.legendrow{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;font-weight:600}
+.legendrow span{display:inline-flex;align-items:center;gap:6px}
+.legendrow i{width:14px;height:14px;border-radius:4px;display:inline-block}
+.cmp{display:grid;gap:12px}
+.cmp .m{display:grid;gap:4px}
+.cmp .m .t{display:flex;justify-content:space-between;font-size:14px;font-weight:600}
+.cmp .m .t span{color:var(--muted);font-weight:500}
+.cmp .b{display:grid;grid-template-columns:minmax(0,1fr) 64px;gap:8px;align-items:center}
+.cmp .b div{height:10px;border-radius:6px;background:var(--line);position:relative;overflow:hidden}
+.cmp .b i{position:absolute;inset:0 auto 0 0;border-radius:6px}
+.cmp .b em{font:700 14px/1 var(--title);font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.note{font-size:13.5px;color:var(--muted)}
+.res{background:var(--soft);border-radius:18px;padding:12px 14px;display:grid;gap:8px;font-size:15px}
+.res b{font-weight:600}
+.warn{color:var(--bad)}
+
+/* Plan */
+.plan{background:var(--soft);color:var(--ink);border-radius:24px;padding:20px;display:grid;gap:12px}
+.plan .k{font-size:14px;font-weight:600;color:var(--accent)}
+.plan h2{font:800 clamp(28px,3vw,34px)/1.05 var(--title);letter-spacing:-.03em}
+.plan .hi{font:800 34px/1 var(--title);letter-spacing:-.03em;color:var(--accent)}
+.plan .btn{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.plan .btn.ghost{background:transparent;color:var(--ink);border-color:var(--line)}
+.plan .btn:disabled{opacity:.7;cursor:default}
+#plan h3{margin-top:8px}
+.feel{display:grid}
+.feel .r{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14.5px}
+.feel .r b{font-weight:600}
+.feel .r .num{font-size:15px;font-weight:700;text-align:right}
+.feel .r .muted{grid-column:1/-1;font-size:13.5px}
+.steps{list-style:none;counter-reset:st;padding:0;margin:0;display:grid;gap:12px}
+.steps li{counter-increment:st;display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;font-size:15px}
+.steps li::before{content:counter(st);width:26px;height:26px;border-radius:50%;background:var(--accent);color:var(--on-accent);font:700 15px/26px var(--title);text-align:center}
+.alts{display:grid;gap:10px}
+.alt{background:var(--soft);border-radius:20px;padding:12px 14px;display:grid;gap:6px;font-size:15px}
+.alt b{font:700 16px/1.2 var(--title)}
+.alt .num{font-size:22px;font-weight:800;color:var(--accent)}
+.alt .num small{font-size:14px;color:var(--muted)}
+.sumry{display:grid;gap:8px}
+.sumry .r{display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:14px}
+.sumry .r b{font-weight:600;margin-right:4px}
+.tagc{padding:4px 10px;border-radius:999px;background:var(--soft);font-weight:600;font-size:13.5px}
+.tagc.good{background:color-mix(in srgb,var(--good) 16%,transparent);color:var(--good)}
+.tagc.bad{background:color-mix(in srgb,var(--bad) 14%,transparent);color:var(--bad)}
+.prof{display:grid;gap:12px}
+.pg{display:grid;gap:2px}
+.pgh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:2px}
+.prof .r{grid-template-columns:150px minmax(0,1fr) 28px}
+.prof .pv{font-size:18px;font-weight:700;text-align:right}
+@media(max-width:420px){.prof .r{grid-template-columns:118px minmax(0,1fr) 24px}}
+/* Réglage : objectifs, curseurs, impact */
+.goals{display:flex;flex-wrap:wrap;gap:8px}
+.goals button{min-height:42px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;font-size:14.5px;cursor:pointer}
+.goals button:hover{border-color:var(--accent)}
+.goals button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--panel)}
+.lims{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.lim{display:grid;gap:0;font-size:13.5px;font-weight:600;color:var(--muted)}
+.lim b{color:var(--ink);font:700 15px var(--title);margin-left:4px}
+.lim input{width:100%;accent-color:var(--accent);height:30px}
+.lim em{font-style:normal;font-weight:500;font-size:12.5px}
+.reco{background:var(--soft);border-radius:22px;padding:16px 18px;display:grid;gap:10px}
+.reco .k{font-size:13.5px;font-weight:600;color:var(--accent)}
+.reco h3{font:800 22px/1.15 var(--title);letter-spacing:-.02em}
+.rcp{display:grid;gap:4px}
+.rcp div{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.rcp b{font:800 24px/1.1 var(--title);letter-spacing:-.02em}
+.rcp small{font-size:13px;color:var(--muted);font-weight:600}
+.rcp span{font:700 17px var(--title);margin-left:6px}
+.reco .btn:disabled{opacity:.6;cursor:default}
+.chips2{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tot{font-size:20px;font-weight:700;color:var(--ink)}
+.zones{display:grid;gap:4px}
+.zr{display:grid;grid-template-columns:92px minmax(0,1fr) 64px;column-gap:12px;align-items:center;padding:6px 12px 8px;border-radius:16px;border:2px solid transparent;transition:background .15s}
+.zr.on{background:var(--soft)}
+.zr.sel{border-color:var(--accent)}
+.zr .zt b{font:700 15.5px/1.2 var(--title)}
+.zr input{width:100%;accent-color:var(--accent);height:32px}
+.zr .zv{text-align:right;font-size:13.5px;color:var(--muted);white-space:nowrap}
+.zr .zv b{font-size:19px;color:var(--ink)}
+.zr .zf{grid-column:1/-1;font-size:13px;color:var(--muted)}
+.zr .zf b{color:var(--ink);font-weight:600}
+#pieces h3{margin-top:4px}
+#pieces:empty{display:none}
+.idx .r.goal>span:first-child{font-weight:700;color:var(--accent)}
+.mx{display:grid;gap:3px;font-size:13.5px}
+.mr{display:grid;grid-template-columns:112px repeat(5,minmax(0,1fr));gap:3px;align-items:center}
+.mr.hd span{font-size:12.5px;font-weight:600;color:var(--muted);text-align:center;line-height:1.2}
+.mr b{font-weight:600}
+.mr .c{text-align:center;padding:6px 0;border-radius:9px;font-weight:700;font-variant-numeric:tabular-nums}
+.mr .c.best{box-shadow:inset 0 0 0 2px var(--good)}
+details.more{border-top:1px solid var(--line);padding-top:6px}
+details.more summary{cursor:pointer;font:700 17px var(--title);min-height:44px;display:flex;align-items:center;list-style:none}
+details.more summary::-webkit-details-marker{display:none}
+details.more summary::after{content:"+";margin-left:auto;font-size:24px;font-weight:600;color:var(--muted)}
+details.more[open] summary::after{content:"−"}
+details.more>*+*{margin-top:10px}
+.gbar{position:sticky;bottom:0;z-index:4;margin:0 calc(-1 * max(20px,env(safe-area-inset-right,0px))) -40px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -12px 24px rgba(70,20,5,.08);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.gbar .gl{margin-right:4px}
+.gbar .gl b{font-size:20px}
+@media(max-width:420px){.zr{grid-template-columns:78px minmax(0,1fr) 58px;column-gap:8px;padding:6px 8px}.mr{grid-template-columns:86px repeat(5,minmax(0,1fr))}.lims{grid-template-columns:1fr}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="top">
+    <div class="brand">
+      <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><ellipse cx="13" cy="11" rx="8.5" ry="10" fill="none" stroke="#fff" stroke-width="2.4"/><path d="M13 21 L22 29" stroke="#fff" stroke-width="3.2" stroke-linecap="round"/><circle cx="24" cy="7" r="4" fill="#e6ff45"/></svg>
+      TuneLab
+    </div>
+    <span class="sp"></span>
+    <button id="undo" type="button" title="Annuler (Ctrl+Z)" aria-label="Annuler">↶</button>
+    <button id="redo" type="button" title="Rétablir (Ctrl+Y)" aria-label="Rétablir">↷</button>
+  </header>
+  <div class="main">
+    <section class="stage" id="stage" aria-label="Raquette en 3D : faites-la tourner, touchez le cadre pour poser du plomb">
+      <svg class="court" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+        <g fill="none" stroke="#fff" stroke-opacity=".32" stroke-width="2" vector-effect="non-scaling-stroke">
+          <path d="M-5 96 L105 96" vector-effect="non-scaling-stroke"/>
+          <path d="M8 72 L92 72" vector-effect="non-scaling-stroke"/>
+          <path d="M50 72 L50 96" vector-effect="non-scaling-stroke"/>
+          <path d="M18 40 L-6 104 M82 40 L106 104" vector-effect="non-scaling-stroke"/>
+          <path d="M26 40 L74 40" vector-effect="non-scaling-stroke"/>
+        </g>
+      </svg>
+      <div class="ov s-head">
+        <h1 id="rk-name">Head Speed MP</h1>
+        <p id="rk-sub">2024 · 16×19 · 645 cm²</p>
+        <span class="chip" id="rk-chip"><i></i><span>Aucun plomb</span></span>
+      </div>
+      <div class="ov s-tools" role="group" aria-label="Vue">
+        <button class="pill" type="button" data-view="face">Face</button>
+        <button class="pill" type="button" data-view="profil">Profil</button>
+        <button class="pill" type="button" data-view="trois">3/4</button>
+        <button class="pill sq" type="button" id="auto" aria-pressed="true" title="Rotation automatique" aria-label="Rotation automatique">⟳</button>
+      </div>
+      <div class="ov dock">
+      <div class="s-layers">
+        <button class="pill" type="button" id="t-heat" aria-pressed="true">Zone d'impact</button>
+        <label class="pill">Cadre :
+          <select id="t-map" aria-label="Carte du cadre">
+            <option value="none">peinture</option>
+            <option value="sw">effet SW</option>
+            <option value="tw">effet TW</option>
+            <option value="bal">effet équilibre</option>
+          </select>
+        </label>
+        <button class="pill" type="button" id="t-marks" aria-pressed="true">Repères</button>
+        <button class="pill" type="button" id="d-twist">Impact décentré</button>
+        <button class="pill" type="button" id="d-swing">Swing</button>
+      </div>
+      <div class="hud" id="hud"></div>
+      </div>
+      <div class="ov legend" id="legend"></div>
+      <div class="ov demo-cap" id="demo-cap" hidden></div>
+      <div class="tip" id="tip" hidden></div>
+      <div class="nogl" id="nogl" hidden><p>La 3D n'a pas pu démarrer sur cet appareil (WebGL indisponible ou bibliothèque non chargée). Tous les calculs restent disponibles dans le panneau.</p></div>
+    </section>
+
+    <aside class="panel">
+      <nav class="tabs" role="tablist" aria-label="Sections">
+        <button role="tab" id="tab-lead" aria-selected="true" aria-controls="p-lead">Réglage</button>
+        <button role="tab" id="tab-cmp" aria-selected="false" aria-controls="p-cmp">Comparer</button>
+        <button role="tab" id="tab-game" aria-selected="false" aria-controls="p-game">Profil</button>
+        <button role="tab" id="tab-rk" aria-selected="false" aria-controls="p-rk">Raquette</button>
+      </nav>
+
+      <!-- Réglage -->
+      <div class="pane" id="p-lead" role="tabpanel" aria-labelledby="tab-lead">
+        <section class="sec">
+          <header><h2>Ce que je veux</h2><p class="muted small">Choisis un ou plusieurs effets : TuneLab calcule où poser le plomb pour les obtenir.</p></header>
+          <div class="goals" id="goals" role="group" aria-label="Objectifs"></div>
+          <div class="lims">
+            <label class="lim"><span>Plomb max <b id="gmax-v">8 g</b></span><input type="range" id="gmax" min="2" max="20" step="1"></label>
+            <label class="lim"><span>Swingweight max <b id="swmax-v">333</b></span><input type="range" id="swmax" min="300" max="360" step="1"><em id="swmax-h"></em></label>
+          </div>
+          <div class="reco" id="reco" aria-live="polite"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Mes plombs</h2><span class="small muted"><span class="num tot" id="tot">0 g</span> <button class="btn link sm" type="button" id="clear">Tout remettre à 0</button></span><p class="muted small">Glisse un curseur : la raquette 3D, les chiffres et l'impact sur le jeu suivent en direct. Pour les paires, le curseur règle le poids de chaque côté.</p></header>
+          <div class="zones" id="zones"></div>
+          <div id="pieces" class="sec"></div>
+          <label class="switch small"><input type="checkbox" id="sym" checked> Clic sur le cadre en 3D : poser en paire symétrique</label>
+        </section>
+        <section class="sec">
+          <header><h2>Impact sur le jeu</h2><p class="muted small">Barre : avec ton plomb. Trait : raquette nue. 50 = moyenne du catalogue.</p></header>
+          <div class="idx" id="imp"></div>
+          <div class="kpis" id="imp-k"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Où poser pour quoi</h2><p class="muted small">Effet de 3 g selon l'endroit (paires : 1,5 g de chaque côté). Encadré : le meilleur emplacement pour ce critère.</p></header>
+          <div class="mx" id="mx"></div>
+        </section>
+        <details class="more"><summary>Comment poser ce réglage</summary><ol class="steps" id="howto"></ol></details>
+        <details class="more"><summary>Viser un swingweight précis</summary>
+          <div class="card sec">
+            <div class="grid2">
+              <label class="f">Swingweight visé<input class="in" id="g-sw" type="number" step="1" inputmode="decimal"></label>
+              <label class="f">Où poser<select class="in" id="g-zone">
+                <option value="12">12h</option><option value="2-10">10h et 2h</option><option value="3-9">3h et 9h</option><option value="4-8">4h et 8h</option>
+              </select></label>
+            </div>
+            <label class="switch"><input type="checkbox" id="g-bal"> Garder l'équilibre actuel (contrepoids au manche)</label>
+            <div id="g-out" class="res" aria-live="polite"></div>
+          </div>
+        </details>
+        <div class="gbar" id="gbar" aria-live="polite"></div>
+      </div>
+
+      <!-- Mon jeu -->
+      <div class="pane" id="p-game" role="tabpanel" aria-labelledby="tab-game" hidden>
+        <section class="sec" id="prof-sec">
+          <header><h2>Ton profil sur 10</h2><p class="muted small">Prérempli d'après ce que tu m'as dit ; service, retour et physique partent à 6. Il sert à l'adéquation et à proposer des objectifs.</p></header>
+          <div id="sumry" class="sumry"></div>
+          <div class="card sec">
+            <label class="f">Classement<select class="in" id="lvl"></select></label>
+            <div class="prof" id="prof"></div>
+          </div>
+        </section>
+        <section class="sec">
+          <header><h2>Analyse du réglage affiché</h2><p class="muted small">La raquette telle qu'elle est en 3D, plomb compris, comparée à la raquette nue.</p></header>
+          <div class="fitbox">
+            <div class="fitnum" id="fit">0</div>
+            <div><h3>Adéquation à ton jeu</h3><p class="muted small" id="fit-sub"></p><div class="meter" id="fit-meter"><i></i><b></b></div></div>
+          </div>
+          <div class="arch" id="arch"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Profil de jeu</h2><p class="muted small">Réglage affiché (couleur) face à la raquette nue (pointillés).</p></header>
+          <svg class="radar" id="radar" viewBox="0 0 440 300" role="img" aria-label="Profil de jeu en radar"></svg>
+          <div class="idx" id="idx"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Ce qui change sur le court</h2><p class="muted small">Modèle d'impact sur raquette libre ; balle à 15 m/s, vitesse de raquette selon ton niveau.</p></header>
+          <div class="kpis" id="kpis"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Swingweight et profil</h2><p class="muted small" id="swg-sub"></p></header>
+          <div class="swg" id="swg"></div>
+        </section>
+      </div>
+
+      <!-- Comparer -->
+      <div class="pane" id="p-cmp" role="tabpanel" aria-labelledby="tab-cmp" hidden>
+        <section class="sec">
+          <header><h2>Comparer</h2><p class="muted small">Ta raquette avec son réglage actuel, face à deux cadres du catalogue (valeurs d'origine).</p></header>
+          <div class="grid2">
+            <label class="f">Raquette B<select class="in" id="c-a"></select></label>
+            <label class="f">Raquette C<select class="in" id="c-b"></select></label>
+          </div>
+          <label class="switch"><input type="checkbox" id="duel"> Afficher la raquette B à côté de la mienne en 3D</label>
+          <div class="legendrow" id="c-leg"></div>
+          <svg class="radar" id="c-radar" viewBox="0 0 440 300" role="img" aria-label="Comparaison en radar"></svg>
+        </section>
+        <section class="sec">
+          <header><h2>Chiffre par chiffre</h2></header>
+          <div class="cmp" id="c-bars"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Rapprocher ma raquette de B</h2><p class="muted small">Le plomb copie la masse, l'équilibre et le swingweight ; la forme du tamis, la rigidité et le plan de cordage ne se copient pas.</p></header>
+          <div id="c-match" class="res"></div>
+        </section>
+      </div>
+
+      <!-- Raquette -->
+      <div class="pane" id="p-rk" role="tabpanel" aria-labelledby="tab-rk" hidden>
+        <section class="sec">
+          <header><h2>Ma raquette</h2><p class="muted small">Sans plomb ni surgrip ajouté. Pars du catalogue puis remplace par tes propres valeurs ; une fiche fabricant est en général non cordée.</p></header>
+          <label class="f">Modèle du catalogue<select class="in" id="r-cat"></select></label>
+          <label class="switch"><input type="checkbox" id="r-uns"> Valeurs non cordées (fiche fabricant) : TuneLab ajoute le cordage</label>
+          <div class="grid2">
+            <label class="f" id="r-sm-f">Masse du cordage (g)<input class="in" id="r-sm" type="number" step="0.5" inputmode="decimal"></label>
+            <label class="f">Masse (g)<input class="in" id="r-m" type="number" step="0.5" inputmode="decimal"></label>
+            <label class="f">Équilibre (cm du talon)<input class="in" id="r-b" type="number" step="0.1" inputmode="decimal"></label>
+            <label class="f">Swingweight ou inertie (kg·cm²)<input class="in" id="r-sw" type="number" step="1" inputmode="decimal"></label>
+            <label class="f">Twistweight (kg·cm²)<input class="in" id="r-tw" type="number" step="0.1" inputmode="decimal"></label>
+            <label class="f">Rigidité (RA)<input class="in" id="r-ra" type="number" step="1" inputmode="decimal"></label>
+            <label class="f">Tamis (po²)<input class="in" id="r-head" type="number" step="1" inputmode="decimal"></label>
+            <label class="f">Cordage<select class="in" id="r-pat"><option value="16x18">16×18</option><option value="16x19">16×19</option><option value="16x20">16×20</option><option value="18x20">18×20</option></select></label>
+            <label class="f">Longueur<select class="in" id="r-len"><option value="27">27 po</option><option value="27.25">27,25 po</option><option value="27.5">27,5 po</option><option value="28">28 po</option></select></label>
+          </div>
+          <p class="note" id="r-note"></p>
+          <div class="row"><button class="btn" type="button" id="r-reset">Revenir aux valeurs du catalogue</button></div>
+        </section>
+        <section class="sec">
+          <header><h2>Fiche calculée</h2></header>
+          <div class="kpis" id="r-kpis"></div>
+        </section>
+        <section class="sec">
+          <header><h2>Comment c'est calculé</h2></header>
+          <ul class="tips small">
+            <li><span><b>Swingweight</b> : inertie autour d'un axe à 10 cm du talon, dans le plan du tamis. Un gramme posé à x cm ajoute (x − 10)² / 1000.</span></li>
+            <li><span><b>Twistweight</b> : inertie autour de l'axe du manche. Un gramme posé à y cm de l'axe ajoute y² / 1000 : seul le plomb sur les côtés le fait bouger.</span></li>
+            <li><span><b>Cordage</b> : depuis une fiche non cordée, TuneLab ajoute la masse du cordage (16 g par défaut, 17 g pour ton Black Code 1,25) répartie sur tout le tamis : environ +1 cm d'équilibre, +28 de swingweight et +0,6 de twistweight.</span></li>
+            <li><span><b>Recoil</b> : inertie autour du centre de gravité, la stabilité ressentie dans la main.</span></li>
+            <li><span><b>Zone d'impact</b> : surface du tamis où la restitution apparente dépasse 0,37, à partir de la masse effective au point d'impact (masse, recoil, twistweight) et de la souplesse du tamis.</span></li>
+            <li><span><b>Indices</b> : 50 = moyenne du catalogue. Ce sont des tendances, pas des mesures ; twistweight et rigidité du catalogue sont des ordres de grandeur.</span></li>
+          </ul>
+        </section>
+      </div>
+    </aside>
+  </div>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="js/core.js"></script>
+<script src="js/data.js"></script>
+<script src="js/scene.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
