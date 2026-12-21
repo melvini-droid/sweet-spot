@@ -8,7 +8,7 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.6.2', VDATE = '18 décembre 2026';
+const VERSION = '2.8.0', VDATE = '21 décembre 2026';
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -21,6 +21,8 @@ const ZS = [
 const ZBY = Object.fromEntries(ZS.map(q => [q.z, q]));
 const AXL = Object.fromEntries(C.AXES);
 const near = (a, b, t) => Math.abs(a - b) <= t;
+/* Le plomb se pose au demi-gramme près, comme les curseurs */
+const half = v => Math.round(v * 2) / 2;
 
 const geomOf = (c, len) => C.geom(c.head, len || C.LEN, { shape: c.shape, beam: c.beam });
 for (const c of D.CATALOG) if (c.uns) Object.assign(c, C.stringUp(Object.assign({ len: C.LEN }, c.uns), geomOf(c), c.sm || D.STRINGS));
@@ -30,7 +32,7 @@ function catBase(c) {
 }
 function catName(c) { return c.name + (c.year ? ' (' + c.year + ')' : ''); }
 function defaults() {
-  return { v: 1, base: catBase(D.CATALOG[0]), pieces: [], sel: null, sym: true, player: JSON.parse(JSON.stringify(D.PLAYER)), cmp: ['babolat-pa-23', 'wilson-blade98-16-v9'], tab: 'lead', ui: 2, welcome: true, goals: [], gmax: 8, swmax: null, heat: true, map: 'none', marks: true, duel: false, auto: true, nid: 1 };
+  return { v: 1, base: catBase(D.CATALOG[0]), pieces: [], sel: null, sym: true, player: JSON.parse(JSON.stringify(D.PLAYER)), cmp: ['babolat-pa-23', 'wilson-blade98-16-v9'], tab: 'lead', ui: 2, welcome: true, goals: [], gmax: 8, swmax: null, heat: true, map: 'none', marks: true, ba: false, duel: false, auto: true, nid: 1, jrk: 'stability' };
 }
 function valid(s) { return s && s.v === 1 && s.base && Array.isArray(s.pieces) && (s.player && s.player.s || s.profile && s.profile.w); }
 
@@ -40,10 +42,23 @@ const refCache = {};
 /* ---------- Calculs ---------- */
 const lenCm = () => (+S.base.inch || 27) * 2.54;
 /* Raquette cordée, sans plomb : saisie directe, ou fiche non cordée + cordage */
-const baseObj = () => { const b = S.base, raw = { m: b.m, b: b.b, sw: b.sw, tw: b.tw, len: lenCm() }; return b.uns ? C.stringUp(raw, G, +b.sm || 0) : raw; };
-const strOf = () => D.STRING_LIST.find(x => x.id === S.base.sid) || D.STRING_LIST[0];
+/* Surgrip : og grammes répartis sur le manche, centrés à 9,5 cm du bout (0 = pas de surgrip) */
+const OG_X = 9.5;
+function baseOf(b, g, len) {
+  let r = { m: b.m, b: b.b, sw: b.sw, tw: b.tw, len };
+  if (b.uns) r = C.stringUp(r, g, +b.sm || 0);
+  if (+b.og > 0) { const t = C.computeAll(r, [{ w: +b.og, x: OG_X, y: 0 }]).after; r = { m: t.M, b: t.B, sw: t.SW, tw: t.TW, len }; }
+  return r;
+}
+const baseObj = () => baseOf(S.base, G, lenCm());
+const strOfB = b => D.STRING_LIST.find(x => x.id === b.sid) || D.STRING_LIST[0];
+const strOf = () => strOfB(S.base);
 const strFx = () => C.stringFx(Object.assign({}, strOf(), { tension: S.base.tension || 23 }));
-const spec = () => { const f = strFx(); return { ra: S.base.ra, mains: S.base.mains, crosses: S.base.crosses, head: S.base.head, sb: f.sb, ss: f.ss }; };
+const specOf = b => { const f = C.stringFx(Object.assign({}, strOfB(b), { tension: b.tension || 23 })); return { ra: b.ra, mains: b.mains, crosses: b.crosses, head: b.head, sb: f.sb, ss: f.ss }; };
+const spec = () => specOf(S.base);
+const ogTxt = () => +S.base.og > 0 ? 'avec ton surgrip (' + fr(+S.base.og, S.base.og % 1 ? 1 : 0) + ' g)' : 'sans surgrip';
+/* Nouvelle raquette du catalogue : on garde le surgrip choisi */
+function newBase(c) { const og = S.base.og, ogw = S.base.ogw, b = catBase(c); b.og = og || 0; b.ogw = ogw; return b; }
 function ref() {
   const L = S.player.level; if (refCache[L]) return refCache[L];
   const v = C.levelInfo(L).v;
@@ -66,13 +81,11 @@ function push(soft) {
   if (soft && now - lastPush < 800) { lastPush = now; return; }
   lastPush = now; hist.push(snap()); if (hist.length > 100) hist.shift(); fut = [];
 }
-function restore(j) { const o = JSON.parse(j); const gk = b => [b.key, b.head, b.inch, b.shape, b.beam, b.mains, b.crosses].join('|'), geoChanged = gk(o.base) !== gk(S.base); S.base = o.base; S.pieces = o.pieces; if (!S.pieces.some(p => p.id === S.sel)) S.sel = null; if (geoChanged) rebuild(); fillRk(); render(); }
+function restore(j) { const o = JSON.parse(j); const gk = b => [b.key, b.head, b.inch, b.shape, b.beam, b.mains, b.crosses, b.sid].join('|'), geoChanged = gk(o.base) !== gk(S.base); S.base = o.base; S.pieces = o.pieces; if (!S.pieces.some(p => p.id === S.sel)) S.sel = null; if (geoChanged) rebuild(); fillRk(); render(); }
 function undo() { if (!hist.length) return; fut.push(snap()); restore(hist.pop()); lastPush = 0; }
 function redo() { if (!fut.length) return; hist.push(snap()); restore(fut.pop()); lastPush = 0; }
-function save() {
-  clearTimeout(saveT);
-  saveT = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }, 250);
-}
+function flush() { clearTimeout(saveT); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} }
+function save() { clearTimeout(saveT); saveT = setTimeout(flush, 250); }
 
 /* ---------- Scène ---------- */
 let gl = false;
@@ -81,22 +94,40 @@ function rebuild() {
   if (gl) S3.setRacket({ g: G, mains: S.base.mains, crosses: S.base.crosses, paint: D.paintOf(S.base.key), strColor: strOf().color });
   setDuel();
 }
+/* Élément comparé : raquette du catalogue (valeurs d'origine) ou réglage enregistré (« sv:nom », plomb compris) */
+const savedOf = k => k && k.startsWith('sv:') ? (S.saves || []).find(q => q.name === k.slice(3)) : null;
+function cmpItem(k) {
+  const x = savedOf(k);
+  if (x) {
+    const b = x.base, len = (+b.inch || 27) * 2.54, g = geomOf(b, len), e = C.evaluate(baseOf(b, g, len), x.pieces, g, specOf(b), prof(), ref());
+    return { name: x.name + ' (' + b.name + ')', short: x.name, saved: true, key: b.key, g, st: e.all.after, d: e.d1, idx: e.i1, fit: e.fit1, ra: b.ra, head: b.head, mains: b.mains, crosses: b.crosses };
+  }
+  const c = D.CATALOG.find(q => q.k === k); if (!c) return null;
+  return Object.assign(evalCat(c), { short: catName(c), key: c.k, mains: c.mains, crosses: c.crosses });
+}
+const cmpOk = k => !!(k && (savedOf(k) || D.CATALOG.some(c => c.k === k)));
 function setDuel() {
   if (!gl) return;
-  const c = D.CATALOG.find(q => q.k === S.cmp[0]);
-  if (S.duel && c) { const r = evalCat(c); S3.setDuel({ g: r.g, mains: c.mains, crosses: c.crosses, ea: r.d.ea, name: r.name, paint: D.paintOf(c.k) }); S3.setNames('Ma raquette'); }
+  const r = S.duel ? cmpItem(S.cmp[0]) : null;
+  if (r) { S3.setDuel({ g: r.g, mains: r.mains, crosses: r.crosses, ea: r.d.ea, name: r.short, paint: D.paintOf(r.key) }); S3.setNames('Ma raquette'); }
   else S3.setDuel(null);
 }
 
 /* ---------- Rendu ---------- */
 function render(opt) {
   opt = opt || {};
-  compute();
-  if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
+  compute(); fixSwmax();
   renderStage();
   renderPane(opt);
   $('undo').disabled = !hist.length; $('redo').disabled = !fut.length;
   save();
+}
+/* Plafond de swingweight de la recette : par défaut le haut de la zone du profil (au moins la raquette nue + 4).
+   Remis à zéro quand la raquette change ; jamais sous le swingweight de la raquette nue (le plomb ne peut que l'augmenter). */
+const swLo = () => Math.ceil(EV.all.before.SW), swHi = () => Math.max(360, swLo() + 30);
+function fixSwmax() {
+  if (!S.swmax || S.swmax < swLo()) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
+  S.swmax = Math.min(S.swmax, swHi());
 }
 function renderPane(opt) {
   if (S.tab === 'lead') renderLead(opt);
@@ -109,7 +140,7 @@ function renderPane(opt) {
 function renderStage() {
   const b = S.base, a = EV.all.after, z = EV.all.before, n = S.pieces.filter(p => +p.w > 0).length, tot = added();
   $('rk-name').textContent = b.name;
-  $('rk-sub').textContent = [b.year, b.mains + '×' + b.crosses, Math.round(b.head * C.IN2) + ' cm²', b.uns ? fr(b.m, 0) + ' g non cordée, ' + fr(z.M, 0) + ' g cordée' : fr(b.m, 0) + ' g cordée'].filter(Boolean).join(' · ');
+  $('rk-sub').textContent = [b.year, b.mains + '×' + b.crosses, Math.round(b.head * C.IN2) + ' cm²', b.uns ? fr(b.m, 0) + ' g non cordée, ' + fr(z.M, 0) + ' g cordée' : fr(b.m, 0) + ' g cordée', +b.og > 0 ? 'surgrip ' + fr(+b.og, b.og % 1 ? 1 : 0) + ' g' : ''].filter(Boolean).join(' · ');
   $('rk-chip').lastElementChild.textContent = tot > 0 ? '+' + fr(tot, 1) + ' g de plomb · ' + n + (n > 1 ? ' bandes' : ' bande') : 'Aucun plomb';
   const cell = (l, v, u, d, dd, extra) => '<div data-help="' + l + '"><div class="l">' + l + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div><div class="d' + (Math.abs(d) < 0.5 * 10 ** -dd ? ' z' : '') + '">' + (Math.abs(d) < 0.5 * 10 ** -dd ? (extra || 'origine') : sg(d, dd) + (extra ? ' · ' + extra : '')) + '</div></div>';
   const pts = a.pts, pl = Math.abs(pts) < 0.05 ? 'neutre' : fr(Math.abs(pts), 1) + (Math.abs(a.B - z.B) < 0.005 ? ' pts' : '') + (pts > 0 ? ' HL' : ' HH');
@@ -128,10 +159,10 @@ function renderStage() {
     lg.hidden = false;
   } else if (S.heat) {
     const d = EV.d1.sweet - EV.d0.sweet;
-    lg.innerHTML = '<b>Zone d\'impact (cordage)</b><div class="bar heat"></div><div class="ends"><span>balle molle</span><span>balle vive</span></div><p><i class="dot y"></i>Jaune : la balle repart fort. ' + fr(EV.d1.sweet, 0) + ' cm²' + (Math.abs(d) >= 0.5 ? ' (' + sg(d, 0) + ')' : '') + '.<br><i class="dot v"></i>Violet, bleu : elle repart de moins en moins vite.</p>';
+    lg.innerHTML = '<b>Zone d\'impact (cordage)</b><div class="bar heat"></div><div class="ends"><span>balle molle</span><span>balle vive</span></div><p><i class="dot y"></i>Jaune : la balle repart fort. ' + fr(EV.d1.sweet, 0) + ' cm²' + (Math.abs(d) >= 0.5 ? ' (' + sg(d, 0) + ')' : '') + '.<br><i class="dot v"></i>Violet, bleu : elle repart de moins en moins vite.' + (S.ba ? '<br><i class="dot w"></i>Pointillés sombres : la zone sans plomb. Repères blancs : l\'équilibre et le centre de percussion sans plomb.' : '') + '</p>';
     lg.hidden = false;
   } else lg.hidden = true;
-  if (gl) S3.update({ ea: EV.d1.ea, heat: S.heat, map: S.map, st0: EV.all.before, st1: a, pieces: S.pieces, sel: S.sel, marks: S.marks });
+  if (gl) S3.update({ ea: EV.d1.ea, eaKey: [a.M, a.B, a.RW, a.TW, EV.d1.e0].map(v => v.toFixed(5)).join(), heat: S.heat, map: S.map, st0: EV.all.before, st1: a, pieces: S.pieces, sel: S.sel, marks: S.marks, ba: !!S.ba, ea0: S.ba ? EV.d0.ea : null, eaKey0: S.ba ? [z.M, z.B, z.RW, z.TW].map(v => v.toFixed(5)).join() : '' });
 }
 
 /* ---------- Plomb ---------- */
@@ -149,7 +180,7 @@ function renderLead(opt) {
   const L = $('pieces'), free = S.pieces.filter(pc => !pc.z);
   document.querySelectorAll('#goals [data-g]').forEach(b => b.setAttribute('aria-pressed', String(S.goals.includes(b.dataset.g))));
   $('gmax').value = S.gmax; $('gmax-v').textContent = S.gmax + ' g';
-  $('swmax').value = S.swmax; $('swmax-v').textContent = S.swmax;
+  $('swmax').min = swLo(); $('swmax').max = swHi(); $('swmax').value = S.swmax; $('swmax-v').textContent = S.swmax;
   $('swmax-h').textContent = 'Repère pour ton profil : jusqu\'à ' + fr(EV.L.swIdeal + EV.L.swWin, 0) + ' · ta raquette sans plomb : ' + fr(EV.all.before.SW, 0);
   renderReco(); renderZones();
   if (!opt.keepList) {
@@ -254,7 +285,8 @@ function renderZones() {
   for (const q of ZS) {
     const row = $('zr-' + q.z); if (!row) continue;
     const pc = zp(q.z), w = pc ? +pc.w : 0, inp = row.querySelector('input');
-    if (+inp.value !== w) inp.value = w;
+    inp.max = Math.max(q.max, Math.ceil(w)); if (+inp.value !== w) inp.value = w;
+    inp.setAttribute('aria-valuetext', fr(w, w % 1 ? 1 : 0) + ' g' + (q.pair ? ' de chaque côté' : ''));
     row.classList.toggle('on', w > 0); row.classList.toggle('sel', !!pc && pc.id === S.sel); row.hidden = !!q.hide && !pc;
     $('zv-' + q.z).innerHTML = '<b class="num">' + fr(w, w % 1 ? 1 : 0) + '</b> g' + (q.pair ? '<small> ×2</small>' : '');
     let t;
@@ -292,16 +324,16 @@ function renderMx() {
   }).join('');
 }
 function renderHow() {
-  const a = EV.all.after, wt = w => fr(w, w % 1 ? 1 : 0), cm = w => Math.round(w * 5);
+  const a = EV.all.after, wt = w => fr(w, w % 1 ? 1 : 0), tape = S.tape || 2, cm = w => Math.round(w / tape * 10);
   if (!S.pieces.length) { $('howto').innerHTML = '<li><span>Aucun plomb pour l\'instant : règle les curseurs ou applique la recette.</span></li>'; return; }
-  const s = ['<b>Matériel</b> : de la bande de plomb adhésive de 12,7 mm de large. Compte environ 5 cm par gramme ; vérifie l\'emballage, ou pèse au 0,1 g près.'];
+  const s = ['<b>Matériel</b> : de la bande de plomb adhésive de 12,7 mm de large. Compte environ ' + fr(10 / tape, (10 / tape) % 1 ? 1 : 0) + ' cm par gramme' + (S.tape ? ' (ta bande, réglée en mode atelier)' : '') + ' ; vérifie l\'emballage, ou pèse au 0,1 g près.'];
   for (const pc of S.pieces) {
     const q = ZBY[pc.z];
     if (q) s.push('<b>' + q.l + '</b> : ' + wt(pc.w) + ' g' + (q.pair ? ' de chaque côté' : '') + (q.z === 'cap' ? '' : ' (environ ' + cm(pc.w) + ' cm' + (q.pair ? ' par côté' : '') + ')') + ', ' + q.how + '.');
     else s.push('<b>' + esc(C.pieceLabel(pc, G)) + '</b> : ' + wt(pc.w) + ' g' + (C.isPair(pc, G) ? ' de chaque côté' : '') + '.');
   }
   s.push('<b>Teste en deux temps</b> : pose d\'abord la moitié, fixée avec du ruban adhésif, joue deux séances, puis complète si tu en veux plus.');
-  s.push('<b>Contrôle</b> : sans surgrip, la raquette doit peser environ ' + fr(a.M, 0) + ' g et tenir en équilibre à ' + fr(a.B, 1) + ' cm du bout du manche.');
+  s.push('<b>Contrôle</b> : ' + ogTxt() + ', la raquette doit peser environ ' + fr(a.M, 0) + ' g et tenir en équilibre à ' + fr(a.B, 1) + ' cm du bout du manche.');
   $('howto').innerHTML = s.map(t => '<li><span>' + t + '</span></li>').join('');
 }
 function renderGbar() {
@@ -319,8 +351,10 @@ function goalCalc() {
   const keep = $('g-bal').checked, xs = keep ? [x, 8] : [x];
   const r = C.solveLead(a.M, a.B, a.SW, { sw: t, bal: keep ? a.B : null }, xs);
   if (!r.ok) return r;
-  const pcs = [{ track: 'hoop', p: ang, side: 1, w: +(r.w[0] / (pair ? 2 : 1)).toFixed(1), sym: pair }];
-  if (keep && r.w[1] > 0.05) pcs.push({ track: 'axis', p: 8, side: 1, w: +r.w[1].toFixed(1), sym: false });
+  const wh = half(r.w[0] / (pair ? 2 : 1));
+  if (wh <= 0) return { ok: false, reason: 'Moins de 0,5 g à poser : tu y es déjà presque.' };
+  const pcs = [{ track: 'hoop', p: ang, side: 1, w: wh, sym: pair }];
+  if (keep && half(r.w[1]) > 0) pcs.push({ track: 'axis', p: 8, side: 1, w: half(r.w[1]), sym: false });
   return { ok: true, pcs, pair, w: r.w };
 }
 function renderGoal() {
@@ -328,7 +362,8 @@ function renderGoal() {
   const r = goalCalc(), o = $('g-out');
   if (!r.ok) { o.innerHTML = '<span class="warn">' + esc(r.reason) + '</span>'; return; }
   const e = evalWith(r.pcs.map(p => Object.assign({ id: -1 }, p))).all.after;
-  o.innerHTML = '<div><b>' + fr(r.pcs[0].w, 1) + ' g</b> ' + (r.pair ? 'de chaque côté ' : '') + 'à ' + $('g-zone').selectedOptions[0].textContent + (r.pcs[1] ? ' et <b>' + fr(r.pcs[1].w, 1) + ' g</b> au manche' : '') + '</div>' +
+  const gw = w => fr(w, w % 1 ? 1 : 0);
+  o.innerHTML = '<div><b>' + gw(r.pcs[0].w) + ' g</b> ' + (r.pair ? 'de chaque côté ' : '') + 'à ' + $('g-zone').selectedOptions[0].textContent + (r.pcs[1] ? ' et <b>' + gw(r.pcs[1].w) + ' g</b> au manche' : '') + '</div>' +
     '<div class="muted small">Résultat : ' + fr(e.M, 1) + ' g · ' + fr(e.B, 1) + ' cm · SW ' + fr(e.SW, 1) + ' · TW ' + fr(e.TW, 2) + '</div>' +
     '<div><button class="btn pri sm" type="button" id="g-apply">Poser ce plomb</button></div>';
 }
@@ -396,7 +431,7 @@ function phrase(pcs) {
 const topNeeds = () => Object.entries(prof().w).sort((x, y) => y[1] - x[1]).slice(0, 3).map(([k]) => k);
 function renderSummary() {
   const s = Object.entries(S.player.s), lab = k => FLAB[k][1];
-  const strong = s.filter(([, v]) => v >= 7).sort((x, y) => y[1] - x[1]), weak = s.filter(([, v]) => v <= 5).sort((x, y) => x[1] - y[1]);
+  const strong = s.filter(([, v]) => v >= 7).sort((x, y) => y[1] - x[1]), weak = s.filter(([, v]) => v <= 4).sort((x, y) => x[1] - y[1]);
   const top = topNeeds().map(k => NEED[k]);
   const chips = (l, c) => l.length ? l.map(([k, v]) => '<span class="tagc ' + c + '">' + lab(k) + ' ' + v + '</span>').join('') : '<span class="muted small">aucune</span>';
   $('sumry').innerHTML = '<div class="r"><b>Tes armes</b>' + chips(strong, 'good') + '</div><div class="r"><b>À renforcer</b>' + chips(weak, 'bad') + '</div><div class="r"><b>Ta raquette doit t\'apporter</b>' + top.map(t => '<span class="tagc">' + t + '</span>').join('') + '<button class="btn link sm" type="button" id="prio-use">En faire mes objectifs</button></div>';
@@ -445,43 +480,57 @@ function applyPcs(pcs) {
 }
 
 /* ---------- Comparer ---------- */
+const fhRange = {};
+function catFh() {
+  const L = S.player.level; if (fhRange[L]) return fhRange[L];
+  const v = C.levelInfo(L).v, fh = D.CATALOG.map(c => { const st = C.stateOf(c.m, c.b, c.sw, c.tw, C.LEN); return C.dyn(st, geomOf(c), c, v).fh; });
+  const lo = Math.min(...fh), hi = Math.max(...fh), pad = (hi - lo) * 0.6 + 0.5;
+  return (fhRange[L] = [lo - pad, hi + pad]);
+}
 const CMPM = [
   ['Masse', 'g', r => r.st.M, 1, 290, 345], ['Équilibre', 'pts HL', r => r.st.pts, 1, -2, 10], ['Swingweight', '', r => r.st.SW, 1, 280, 345],
   ['Twistweight', '', r => r.st.TW, 2, 13, 16.8], ['Recoil', '', r => r.st.RW, 1, 115, 185], ['Rigidité', 'RA', r => r.ra, 0, 50, 75],
-  ['Tamis', 'cm²', r => r.head * C.IN2, 0, 600, 690], ['Vitesse de balle, coup droit', 'km/h', r => r.d.fh, 1, 134, 141.5],
+  ['Tamis', 'cm²', r => r.head * C.IN2, 0, 600, 690], ['Vitesse de balle, coup droit', 'km/h', r => r.d.fh, 1, () => catFh()[0], () => catFh()[1]],
   ['Zone d\'impact efficace', 'cm²', r => r.d.sweet, 0, 80, 165], ['Adéquation à ton jeu', '/100', r => r.fit, 0, 0, 100]
 ];
 function renderCmp() {
-  const opts = sel => D.CATALOG.map(c => '<option value="' + c.k + '"' + (c.k === sel ? ' selected' : '') + '>' + esc(catName(c)) + '</option>').join('');
+  if (!cmpOk(S.cmp[0])) S.cmp[0] = defaults().cmp[0];
+  if (S.cmp[1] && !cmpOk(S.cmp[1])) S.cmp[1] = '';
+  const sv = S.saves || [];
+  const opts = sel => (sv.length ? '<optgroup label="Mes réglages enregistrés">' + sv.map(x => '<option value="' + esc('sv:' + x.name) + '"' + ('sv:' + x.name === sel ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</optgroup><optgroup label="Catalogue">' : '') +
+    D.CATALOG.map(c => '<option value="' + c.k + '"' + (c.k === sel ? ' selected' : '') + '>' + esc(catName(c)) + '</option>').join('') + (sv.length ? '</optgroup>' : '');
   $('c-a').innerHTML = opts(S.cmp[0]); $('c-b').innerHTML = '<option value="">Aucune</option>' + opts(S.cmp[1]);
   $('duel').checked = !!S.duel;
   const mine = { name: 'Ma raquette', st: EV.all.after, d: EV.d1, idx: EV.i1, fit: EV.fit1, ra: S.base.ra, head: S.base.head, col: 'var(--mine)' };
   const list = [mine];
-  const ca = D.CATALOG.find(c => c.k === S.cmp[0]), cb = D.CATALOG.find(c => c.k === S.cmp[1]);
-  if (ca) list.push(Object.assign(evalCat(ca), { col: 'var(--cmpa)' }));
-  if (cb) list.push(Object.assign(evalCat(cb), { col: 'var(--cmpb)' }));
+  const ca = cmpItem(S.cmp[0]), cb = cmpItem(S.cmp[1]);
+  if (ca) list.push(Object.assign(ca, { col: 'var(--cmpa)' }));
+  if (cb) list.push(Object.assign(cb, { col: 'var(--cmpb)' }));
   $('c-leg').innerHTML = list.map((r, i) => '<span><i style="background:' + r.col + '"></i>' + esc(i ? r.name : 'Ma raquette (' + S.base.name + ', réglée)') + '</span>').join('');
   radar($('c-radar'), list.slice().reverse().map(r => ({ v: r.idx, c: r.col })));
-  $('c-bars').innerHTML = CMPM.map(([l, u, f, dd, lo, hi]) => '<div class="m"><div class="t">' + l + (u ? ' <span>' + u + '</span>' : '') + '</div>' + list.map(r => {
+  const val = x => typeof x === 'function' ? x() : x;
+  $('c-bars').innerHTML = CMPM.map(([l, u, f, dd, lo0, hi0]) => { const lo = val(lo0), hi = val(hi0); return '<div class="m"><div class="t">' + l + (u ? ' <span>' + u + '</span>' : '') + '</div>' + list.map(r => {
     const v = f(r), p = Math.max(3, Math.min(100, (v - lo) / (hi - lo) * 100));
     return '<div class="b"><div><i style="width:' + p.toFixed(1) + '%;background:' + r.col + '"></i></div><em>' + fr(v, dd) + '</em></div>';
-  }).join('') + '</div>').join('');
+  }).join('') + '</div>'; }).join('');
   renderPro();
   // Notes labo Extreme Tennis (raquettes nues)
-  const xl = [[S.base.key, 'var(--mine)'], [S.cmp[0], 'var(--cmpa)'], [S.cmp[1], 'var(--cmpb)']].filter(([k]) => D.XT[k]).map(([k, col]) => ({ col, v: q => D.XT[k][q] }));
+  const xl = [[S.base.key, 'var(--mine)'], [ca && ca.key, 'var(--cmpa)'], [cb && cb.key, 'var(--cmpb)']].filter(([k]) => D.XT[k]).map(([k, col]) => ({ col, v: q => D.XT[k][q] }));
   $('c-xt').innerHTML = xl.length ? xtBars(xl) : '<p class="muted">Aucune de ces raquettes n\'a de test labo Extreme Tennis.</p>';
   // Rapprocher de B
   const o = $('c-match');
   if (!ca) { o.textContent = 'Choisis une raquette B.'; return; }
-  const a = EV.all.after, t = { m: ca.m, b: ca.b, sw: ca.sw };
-  const r = C.solveLead(a.M, a.B, a.SW, { sw: t.sw, bal: t.b, mass: t.m }, [8, G.xc, G.xc + G.af]);
+  const a = EV.all.after, t = { m: ca.st.M, b: ca.st.B, sw: ca.st.SW, tw: ca.st.TW }, cname = ca.saved ? 'ton réglage « ' + ca.short + ' »' : 'la ' + ca.name;
+  const sideP = C.piecePos({ track: 'hoop', p: 90 }, G), topX = C.piecePos({ track: 'hoop', p: 0 }, G).x;
+  const r = C.solveLead(a.M, a.B, a.SW, { sw: t.sw, bal: t.b, mass: t.m }, [8, sideP.x, topX]);
   let h = '';
   if (r.ok) {
     const pcs = [];
-    if (r.w[0] > 0.05) pcs.push({ track: 'axis', p: 8, side: 1, w: +r.w[0].toFixed(1), sym: false });
-    if (r.w[1] > 0.05) pcs.push({ track: 'hoop', p: 90, side: 1, w: +(r.w[1] / 2).toFixed(1), sym: true });
-    if (r.w[2] > 0.05) pcs.push({ track: 'hoop', p: 0, side: 1, w: +r.w[2].toFixed(1), sym: false });
-    h = '<div>Pour copier masse, équilibre et swingweight de la <b>' + esc(catName(ca)) + '</b> : ' + esc(describe(pcs)) + '.</div><div><button class="btn pri sm" type="button" id="m-apply">Poser ce plomb</button></div>';
+    if (half(r.w[0]) > 0) pcs.push({ track: 'axis', p: 8, side: 1, w: half(r.w[0]), sym: false });
+    if (half(r.w[1] / 2) > 0) pcs.push({ track: 'hoop', p: 90, side: 1, w: half(r.w[1] / 2), sym: true });
+    if (half(r.w[2]) > 0) pcs.push({ track: 'hoop', p: 0, side: 1, w: half(r.w[2]), sym: false });
+    if (!pcs.length) { o.innerHTML = '<div>Ta raquette a déjà la masse, l\'équilibre et le swingweight de <b>' + esc(cname) + '</b>, à moins d\'un demi-gramme de plomb près.</div>'; o._pcs = null; return; }
+    h = '<div>Pour copier masse, équilibre et swingweight de <b>' + esc(cname) + '</b> : ' + esc(describe(pcs)) + '.</div><div><button class="btn pri sm" type="button" id="m-apply">Poser ce plomb</button></div>';
     o._pcs = pcs;
   } else {
     const why = [];
@@ -489,12 +538,12 @@ function renderCmp() {
     if (t.m < a.M - 0.5) why.push('elle est plus légère (' + fr(t.m, 0) + ' g contre ' + fr(a.M, 0) + ' g)');
     h = '<div>Copie complète impossible : ' + (why.length ? why.join(' et ') : 'il faudrait retirer de la masse') + ', et le plomb ne fait qu\'ajouter.</div>';
     o._pcs = null;
-    if (ca.tw > a.TW + 0.02) {
-      const ws = (ca.tw - a.TW) * 1000 / (2 * G.bf * G.bf), pcs = [{ track: 'hoop', p: 90, side: 1, w: +ws.toFixed(1), sym: true }];
+    if (t.tw > a.TW + 0.02) {
+      const ws = Math.max(0.5, half((t.tw - a.TW) * 1000 / (2 * sideP.y * sideP.y))), pcs = [{ track: 'hoop', p: 90, side: 1, w: ws, sym: true }];
       const e = evalWith(pcs.map(p => Object.assign({ id: -1 }, p))).all.after;
-      h += '<div>Égaler son twistweight (' + fr(ca.tw, 2) + ') : <b>' + fr(ws, 1) + ' g à 3h et 9h</b> (SW ' + sg(e.SW - a.SW, 1) + ').</div><div><button class="btn sm" type="button" id="m-apply">Poser ce plomb</button></div>';
+      h += '<div>Égaler son twistweight (' + fr(t.tw, 2) + ') : <b>' + fr(ws, 1) + ' g à 3h et 9h</b> (SW ' + sg(e.SW - a.SW, 1) + ').</div><div><button class="btn sm" type="button" id="m-apply">Poser ce plomb</button></div>';
       o._pcs = pcs;
-    } else h += '<div class="muted">Ta raquette a déjà un twistweight au moins égal (' + fr(a.TW, 2) + ' contre ' + fr(ca.tw, 2) + ').</div>';
+    } else h += '<div class="muted">Ta raquette a déjà un twistweight au moins égal (' + fr(a.TW, 2) + ' contre ' + fr(t.tw, 2) + ').</div>';
   }
   o.innerHTML = h;
 }
@@ -561,6 +610,7 @@ function fillRk() {
   $('r-m').value = b.m; $('r-b').value = b.b; $('r-sw').value = b.sw; $('r-tw').value = b.tw; $('r-ra').value = b.ra; $('r-head').value = b.head;
   $('r-pat').value = b.mains + 'x' + b.crosses; $('r-len').value = String(b.inch);
   $('r-uns').checked = !!b.uns; $('r-sm').value = b.sm; $('r-sm-f').hidden = !b.uns;
+  $('r-og').checked = +b.og > 0; $('r-ogw').value = +b.og || +b.ogw || 6; $('r-ogw-f').hidden = !(+b.og > 0);
 }
 function renderRk() {
   const c = D.CATALOG.find(q => q.k === S.base.key), z = EV.all.before, d = EV.d0;
@@ -568,6 +618,7 @@ function renderRk() {
   if (c && c.twEst) n += ' Twistweight : celui de la version précédente, pas encore mesuré sur celle-ci.';
   if (S.base.uns) n = 'Fiche non cordée' + (c ? ' de la ' + catName(c) : '') + ' : ' + fr(S.base.m, 0) + ' g, équilibre ' + fr(S.base.b, 1) + ' cm, swingweight ' + fr(S.base.sw, 0) + ', twistweight ' + fr(S.base.tw, 1) + '. Sweet Spot y ajoute ' + fr(S.base.sm, 0) + ' g de cordage réparti sur le tamis' + (S.base.str ? ' (' + S.base.str + ').' : '.');
   if (c && c.est) n = 'Valeurs estimées : le fabricant ne publie que la raquette non cordée. ' + n;
+  if (+S.base.og > 0) n += ' Surgrip compté : ' + fr(+S.base.og, S.base.og % 1 ? 1 : 0) + ' g sur le manche (les raquettes du catalogue et des pros sont mesurées sans).';
   $('r-note').textContent = n;
   const pl = Math.abs(z.pts) < 0.05 ? 'neutre' : fr(Math.abs(z.pts), 1) + (z.pts > 0 ? ' pts HL' : ' pts HH');
   const str = S.base.uns ? [['Masse cordée', fr(z.M, 1), 'g'], ['Équilibre cordé', fr(z.B, 1), 'cm'], ['Swingweight cordé', fr(z.SW, 1), ''], ['Twistweight cordé', fr(z.TW, 2), '']] : [];
@@ -576,21 +627,10 @@ function renderRk() {
     .map(([l, v, u]) => '<div class="kpi"><div class="l">' + l + '</div><div class="v">' + v + (u ? '<small>' + u + '</small>' : '') + '</div></div>').join('');
 }
 
-/* ---------- Démos 3D ---------- */
-function demoTwist() {
-  const d0 = EV.d0, d1 = EV.d1, same = Math.abs(d1.twist - d0.twist) < 1e-6 && Math.abs(d1.fhOff - d0.fhOff) < 1e-6;
-  const run = (label, d) => ({ label, angle: 10 * d.twist / d0.twist, side: 1, speed: d.fhOff / 3.6, txt: 'Torsion ' + fr(100 * d.twist / d0.twist, 0) + ' · balle ' + fr(d.fhOff, 0) + ' km/h' });
-  S3.demoTwist(same ? [run('Impact à 7 cm de l\'axe', d0)] : [run('Raquette d\'origine', d0), run('Avec ton plomb', d1)]);
-}
-function demoSwing() {
-  const h = 100 * EV.d1.hs / EV.d0.hs;
-  S3.demoSwing(1.25 / (EV.d1.hs / EV.d0.hs), { label: 'Swing autour de l\'axe du swingweight', txt: 'Vitesse de tête ' + fr(h, 1) + ' (100 = origine) · SW ' + fr(EV.all.after.SW, 0) });
-}
-
 /* ---------- Événements ---------- */
 function selectTab(t) {
   S.tab = t;
-  for (const [id, p] of [['lead', 'p-lead'], ['str', 'p-str'], ['cmp', 'p-cmp'], ['game', 'p-game'], ['rk', 'p-rk']]) { $('tab-' + id).setAttribute('aria-selected', String(id === t)); $(p).hidden = id !== t; }
+  for (const [id, p] of [['lead', 'p-lead'], ['str', 'p-str'], ['cmp', 'p-cmp'], ['game', 'p-game'], ['rk', 'p-rk']]) { const b = $('tab-' + id); b.setAttribute('aria-selected', String(id === t)); b.tabIndex = id === t ? 0 : -1; $(p).hidden = id !== t; }
   renderPane({}); save();
 }
 function bind() {
@@ -658,7 +698,13 @@ function bind() {
   // Raquette
   $('r-cat').addEventListener('change', e => {
     const c = D.CATALOG.find(q => q.k === e.target.value); if (!c) return;
-    push(); S.base = catBase(c); rebuild(); fillRk(); render();
+    push(); S.base = newBase(c); S.swmax = null; rebuild(); fillRk(); render();
+  });
+  $('r-og').addEventListener('change', e => { push(); S.base.og = e.target.checked ? (+S.base.ogw || 6) : 0; fillRk(); render(); });
+  $('r-ogw').addEventListener('input', e => {
+    const v = parseFloat(e.target.value), ok = Number.isFinite(v) && v >= 1 && v <= 15;
+    e.target.setAttribute('aria-invalid', String(!ok)); if (!ok) return;
+    push(true); S.base.ogw = v; if (+S.base.og > 0) S.base.og = v; render();
   });
   const fields = { 'r-m': ['m', 150, 450], 'r-b': ['b', 25, 42], 'r-sw': ['sw', 200, 420], 'r-tw': ['tw', 9, 20], 'r-ra': ['ra', 40, 85], 'r-head': ['head', 85, 125] };
   for (const id in fields) $(id).addEventListener('input', e => {
@@ -685,6 +731,7 @@ function bind() {
   document.querySelectorAll('[data-view]').forEach(b => b.addEventListener('click', () => { if (!gl) return; S3.setView(b.dataset.view); onAuto(false); }));
   $('auto').addEventListener('click', () => { S.auto = !S.auto; if (gl) S3.setAuto(S.auto); $('auto').setAttribute('aria-pressed', String(S.auto)); save(); });
   $('t-heat').addEventListener('click', () => { S.heat = !S.heat; $('t-heat').setAttribute('aria-pressed', String(S.heat)); render({ keepList: true }); });
+  $('t-ba').addEventListener('click', () => { S.ba = !S.ba; $('t-ba').setAttribute('aria-pressed', String(S.ba)); render({ keepList: true }); });
   $('t-marks').addEventListener('click', () => { S.marks = !S.marks; $('t-marks').setAttribute('aria-pressed', String(S.marks)); render({ keepList: true }); });
   $('undo').addEventListener('click', undo); $('redo').addEventListener('click', redo);
   document.addEventListener('keydown', e => {
@@ -758,13 +805,33 @@ function packLink() {
   const here = /github\.io$|^localhost$|^127\./.test(location.hostname) ? location.origin + location.pathname : SITE;
   return here + '#r=' + btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
+function cleanLink(o) {
+  const b = o && o.base; if (!b || typeof b !== 'object' || !Array.isArray(o.pieces)) return null;
+  for (const k of ['m', 'b', 'sw', 'tw', 'ra', 'head', 'mains', 'crosses']) { b[k] = +b[k]; if (!Number.isFinite(b[k]) || b[k] <= 0) return null; }
+  b.inch = [27, 27.25, 27.5, 28].includes(+b.inch) ? +b.inch : 27; b.sm = Number.isFinite(+b.sm) ? +b.sm : D.STRINGS; b.tension = Number.isFinite(+b.tension) ? +b.tension : 23;
+  b.name = String(b.name || 'Ma raquette').slice(0, 80); b.year = String(b.year || '').slice(0, 12); b.str = String(b.str || '').slice(0, 80); b.uns = !!b.uns;
+  b.og = Number.isFinite(+b.og) ? C.clamp(+b.og, 0, 15) : 0; b.ogw = Number.isFinite(+b.ogw) ? C.clamp(+b.ogw, 1, 15) : 6;
+  b.shape = b.shape === 'iso' ? 'iso' : 'oval'; if (!D.STRING_LIST.some(x => x.id === b.sid)) b.sid = 'poly125';
+  o.pieces = o.pieces.filter(p => p && ['hoop', 'throat', 'axis'].includes(p.track) && Number.isFinite(+p.p) && Number.isFinite(+p.w))
+    .map(p => { const q = { track: p.track, p: +p.p, side: p.side < 0 ? -1 : 1, sym: !!p.sym, w: C.clamp(+p.w, 0, 40) }; if (ZBY[p.z]) q.z = p.z; return q; });
+  const P = o.player;
+  if (P && P.s && P.g) {
+    const n = (v, d) => Number.isFinite(+v) ? C.clamp(Math.round(+v), 0, 10) : d;
+    o.player = { level: C.LEVELS.includes(P.level) ? P.level : D.PLAYER.level, s: {}, g: {} };
+    for (const k in D.PLAYER.s) o.player.s[k] = n(P.s[k], D.PLAYER.s[k]);
+    for (const k in D.PLAYER.g) o.player.g[k] = n(P.g[k], D.PLAYER.g[k]);
+  } else o.player = null;
+  o.goals = Array.isArray(o.goals) ? o.goals.filter(k => AXL[k]) : null;
+  o.gmax = Number.isFinite(+o.gmax) ? C.clamp(+o.gmax, 2, 20) : null; o.swmax = Number.isFinite(+o.swmax) ? +o.swmax : null;
+  return o;
+}
 function readLink() {
   const m = location.hash.match(/^#r=([\w-]+)/); if (!m) return null;
   try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   try {
     const b = atob(m[1].replace(/-/g, '+').replace(/_/g, '/'));
     const o = JSON.parse(new TextDecoder().decode(Uint8Array.from(b, c => c.charCodeAt(0))));
-    return o && o.base && Array.isArray(o.pieces) ? o : null;
+    return cleanLink(o);
   } catch (e) { return null; }
 }
 function renderWelcome() {
@@ -775,7 +842,7 @@ function renderWelcome() {
 function bindMine() {
   $('w-ok').addEventListener('click', () => {
     const c = D.CATALOG.find(q => q.k === $('w-rk').value);
-    if (c && c.k !== S.base.key) { S.base = catBase(c); rebuild(); fillRk(); }
+    if (c && c.k !== S.base.key) { S.base = newBase(c); S.swmax = null; rebuild(); fillRk(); }
     S.player.level = $('w-lvl').value; S.welcome = false;
     const lv = $('lvl'); if (lv) lv.value = S.player.level;
     render();
@@ -788,7 +855,7 @@ function bindMine() {
   $('reset-all').addEventListener('click', () => {
     if (!confirm('Effacer tous tes réglages sur cet appareil (raquette, plomb, profil) ?')) return;
     try { localStorage.removeItem(KEY); } catch (e) {}
-    push(); const keep = { auto: S.auto }; S = Object.assign(defaults(), keep); rebuild(); fillRk(); profBuilt = false; render();
+    push(); const keep = { auto: S.auto }; S = Object.assign(defaults(), keep); rebuild(); fillRk(); profBuilt = false; $('sym').checked = S.sym; selectTab('lead'); render();
   });
 }
 
@@ -823,7 +890,7 @@ function renderStr() {
 
 /* ---------- Réglages enregistrés ---------- */
 const clone = o => JSON.parse(JSON.stringify(o));
-const setupSig = o => JSON.stringify([o.base.key, o.base.m, o.base.b, o.base.sw, o.base.tw, o.base.sid, o.base.tension, sig(o.pieces)]);
+const setupSig = o => JSON.stringify([o.base.key, o.base.m, o.base.b, o.base.sw, o.base.tw, o.base.sid, o.base.tension, +o.base.og || 0, sig(o.pieces)]);
 function renderSaves() {
   const sv = S.saves || [], cur = sv.find(x => x.name === S.cur), mod = cur && setupSig(cur) !== setupSig(S);
   $('sv-sel').innerHTML = '<option value="">' + (sv.length ? 'Réglage en cours' : 'Aucun réglage enregistré') + '</option>' + sv.map(x => '<option value="' + esc(x.name) + '"' + (x === cur ? ' selected' : '') + '>' + esc(x.name) + (x === cur && mod ? ' (modifié)' : '') + '</option>').join('');
@@ -841,7 +908,8 @@ function bindSaves() {
   $('sv-sel').addEventListener('change', e => {
     const x = (S.saves || []).find(q => q.name === e.target.value);
     if (!x) { S.cur = null; render({ keepList: true }); return; }
-    push(); S.base = clone(x.base); S.pieces = clone(x.pieces).map(p => Object.assign(p, { id: S.nid++ })); S.goals = x.goals.slice(); S.cur = x.name; S.sel = null;
+    if (x.base.key !== S.base.key) S.swmax = null;
+    push(); S.base = clone(x.base); S.pieces = clone(x.pieces).map(p => Object.assign(p, { id: S.nid++ })); S.goals = (x.goals || []).slice(); S.cur = x.name; S.sel = null;
     rebuild(); fillRk(); render();
   });
   $('sv-del').addEventListener('click', () => {
@@ -851,9 +919,13 @@ function bindSaves() {
 }
 
 /* ---------- Journal d'essai ---------- */
-const JR = [['spin', 'Lift'], ['stability', 'Stabilité'], ['power', 'Puissance'], ['control', 'Contrôle'], ['comfort', 'Confort du bras']];
+const JR = [['spin', 'Lift'], ['stability', 'Stabilité'], ['power', 'Puissance'], ['control', 'Précision'], ['comfort', 'Confort du bras']];
 let jrBuilt = false;
-function shortSetup() { return S.cur || (S.pieces.length ? phrase(S.pieces) : 'sans plomb'); }
+function shortSetup() {
+  const cur = S.cur && (S.saves || []).find(x => x.name === S.cur);
+  if (cur && setupSig(cur) === setupSig(S)) return S.cur;
+  return (S.pieces.length ? phrase(S.pieces) : 'sans plomb') + (cur ? ' (' + S.cur + ' modifié)' : '');
+}
 function verdict(a, b) {
   return JR.map(([k, l]) => {
     const fd = a.notes[k] - b.notes[k], pd = a.pred[k] - b.pred[k];
@@ -864,7 +936,7 @@ function verdict(a, b) {
 }
 function renderJournal() {
   if (!jrBuilt) { jrBuilt = true; $('jr-form').innerHTML = JR.map(([k, l]) => '<div class="r"><label for="jr-' + k + '">' + l + '</label><input type="range" min="0" max="10" step="1" value="5" id="jr-' + k + '" data-k="' + k + '"><span class="num pv" id="jrv-' + k + '">5</span></div>').join(''); }
-  $('jr-now').textContent = 'Réglage affiché : ' + shortSetup() + ' · ' + strOf().name.replace(/ \(.*\)/, '') + ' à ' + fr(S.base.tension || 23, 1) + ' kg';
+  $('jr-now').textContent = 'Réglage affiché : ' + shortSetup() + ' · ' + strOf().name.replace(/ \(.*\)/, '') + ' à ' + fr(S.base.tension || 23, (S.base.tension || 23) % 1 ? 1 : 0) + ' kg';
   const J = S.journal || [], word = { ok: 'conforme', ko: 'contraire au calcul', surp: 'tu sens une différence que le calcul ne prévoit pas', miss: 'le calcul prévoyait une différence que tu ne sens pas' };
   let sum = '';
   if (J.length >= 2) {
@@ -876,7 +948,7 @@ function renderJournal() {
         (ko ? '<div class="small muted">Quand le ressenti contredit le calcul, fais-lui confiance : refais une séance pour confirmer, puis ajuste le plomb dans le sens de ce que tu ressens.</div>' : '') + '</div>';
     } else sum = '<p class="muted small">Change de réglage (plomb, cordage ou tension) puis note une nouvelle séance : Sweet Spot comparera ton ressenti au calcul.</p>';
   } else sum = '<p class="muted small">Note au moins deux séances avec des réglages différents pour voir si ton ressenti suit le calcul.</p>';
-  $('jr-sum').innerHTML = sum;
+  $('jr-sum').innerHTML = sum; renderJrChart(J);
   $('jr-list').innerHTML = J.slice(0, 12).map((x, i) => '<div class="jre"><div class="row" style="justify-content:space-between"><b>' + new Date(x.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' }) + ' · ' + esc(x.setup) + '</b><button class="x" type="button" data-jdel="' + i + '" aria-label="Supprimer cette séance">×</button></div>' +
     '<div class="small muted">' + (x.lead ? '+' + fr(x.lead, x.lead % 1 ? 1 : 0) + ' g de plomb' : 'sans plomb') + ' · ' + esc(x.str) + '</div><div class="chips2">' + JR.map(([k, l]) => '<span class="tagc">' + l + ' ' + x.notes[k] + '</span>').join('') + '</div>' + (x.com ? '<div class="small">« ' + esc(x.com) + ' »</div>' : '') + '</div>').join('');
 }
@@ -884,7 +956,7 @@ function bindJournal() {
   $('jr-form').addEventListener('input', e => { const k = e.target.dataset.k; if (k) $('jrv-' + k).textContent = e.target.value; });
   $('jr-add').addEventListener('click', () => {
     const notes = {}, pred = {}; JR.forEach(([k]) => { notes[k] = +$('jr-' + k).value; pred[k] = EV.i1[k]; });
-    S.journal = [{ at: Date.now(), setup: shortSetup(), lead: added(), str: strOf().name.replace(/ \(.*\)/, '') + ' ' + fr(S.base.tension || 23, 1) + ' kg', notes, pred, com: $('jr-com').value.trim() }].concat(S.journal || []).slice(0, 60);
+    S.journal = [{ at: Date.now(), setup: shortSetup(), lead: added(), str: strOf().name.replace(/ \(.*\)/, '') + ' ' + fr(S.base.tension || 23, (S.base.tension || 23) % 1 ? 1 : 0) + ' kg', notes, pred, com: $('jr-com').value.trim() }].concat(S.journal || []).slice(0, 60);
     $('jr-com').value = ''; renderJournal(); save();
   });
   $('jr-list').addEventListener('click', e => { const b = e.target.closest('[data-jdel]'); if (!b || !confirm('Supprimer cette séance ?')) return; S.journal.splice(+b.dataset.jdel, 1); renderJournal(); save(); });
@@ -892,11 +964,12 @@ function bindJournal() {
 
 /* ---------- Mode atelier ---------- */
 const AT = { i: 0, steps: [], done: {}, lock: null };
-function diagram(pc) {
-  const g = G, k = 230 / g.len, Y = x => 250 - x * k, X = y => 60 + y * k;
+function diagram(pc, num) {
+  const g = G, k = 230 / g.len, Y = x => 250 - x * k, X = y => 60 + y * k, list = !pc ? [] : Array.isArray(pc) ? pc : [pc];
   let hoop = ''; for (let i = 0; i <= 72; i++) { const q = C.hoopPt(g, i / 72 * Math.PI * 2); hoop += (i ? 'L' : 'M') + X(q.y).toFixed(1) + ' ' + Y(q.x).toFixed(1); }
   const th = s => { let d = ''; for (let i = 0; i <= 20; i++) { const q = C.bez(g.th, i / 20); d += (i ? 'L' : 'M') + X(s * q.y).toFixed(1) + ' ' + Y(q.x).toFixed(1); } return d; };
-  const dots = pc ? C.piecePoints(pc, g).map(p => '<circle cx="' + X(p.y).toFixed(1) + '" cy="' + Y(p.x).toFixed(1) + '" r="7" class="dot"/>').join('') : '';
+  const dots = list.map((q, i) => C.piecePoints(q, g).map(p => '<circle cx="' + X(p.y).toFixed(1) + '" cy="' + Y(p.x).toFixed(1) + '" r="7" class="dot"/>' +
+    (num ? '<text x="' + X(p.y).toFixed(1) + '" y="' + (Y(p.x) + 3.5).toFixed(1) + '" class="dn">' + (i + 1) + '</text>' : '')).join('')).join('');
   return '<svg viewBox="0 0 120 260" class="at-svg" aria-hidden="true"><path d="' + hoop + 'Z" class="fr"/><path d="' + th(1) + '" class="fr"/><path d="' + th(-1) + '" class="fr"/>' +
     '<rect x="' + (60 - 1.7 * k) + '" y="' + Y(g.shaftTop) + '" width="' + (3.4 * k) + '" height="' + (g.shaftTop * k) + '" rx="2" class="sh"/>' + dots + '</svg>';
 }
@@ -912,7 +985,7 @@ function renderAt() {
   let h = '';
   if (s.t === 'intro') {
     h = '<h2>Avant de commencer</h2><ul class="tips"><li><span>Bande de plomb adhésive (12,7 mm), une balance de cuisine au 0,1 g, des ciseaux, du ruban adhésif.</span></li>' +
-      '<li><span>Retire le surgrip et pèse la raquette : environ <b>' + fr(z.M, 0) + ' g</b> attendus, cordée et sans plomb.</span></li>' +
+      '<li><span>' + (+S.base.og > 0 ? 'Garde ton surgrip' : 'Retire le surgrip') + ' et pèse la raquette : environ <b>' + fr(z.M, 0) + ' g</b> attendus, cordée et sans plomb.</span></li>' +
       '<li><span>Coupe toujours un peu moins que prévu, pèse, puis complète.</span></li></ul>' +
       '<label class="lim"><span>Ta bande : <b id="at-tv">' + fr(tape, 1) + ' g</b> pour 10 cm (regarde l\'emballage ou pèse 10 cm)</span><input type="range" id="at-tape" min="0.5" max="5" step="0.1" value="' + tape + '"></label>' +
       (n === 2 ? '<p class="warn">Aucun plomb dans ton réglage : règle d\'abord les curseurs.</p>' : '<p class="muted">' + (n - 2) + ' emplacement' + (n > 3 ? 's' : '') + ' à poser, ' + fr(added(), 1) + ' g en tout.</p>');
@@ -924,7 +997,7 @@ function renderAt() {
       '<label class="switch"><input type="checkbox" id="at-done"' + (AT.done[AT.i] ? ' checked' : '') + '> C\'est posé</label>';
   } else {
     h = '<h2>Contrôle final</h2><div class="at-grid">' + diagram(null).replace('</svg>', '<line x1="8" x2="112" y1="' + (250 - a.B * 230 / G.len).toFixed(1) + '" y2="' + (250 - a.B * 230 / G.len).toFixed(1) + '" class="bl"/></svg>') +
-      '<div><div class="k">Masse sans surgrip</div><div class="big">' + fr(a.M, 0) + ' g</div><div class="small muted">avec un surgrip : 5 à 7 g de plus</div><div class="k" style="margin-top:12px">Équilibre</div><div class="big">' + fr(a.B, 1) + ' cm</div><div class="small muted">depuis le bout du manche</div></div></div>' +
+      '<div><div class="k">Masse ' + (+S.base.og > 0 ? 'avec ton surgrip' : 'sans surgrip') + '</div><div class="big">' + fr(a.M, 0) + ' g</div><div class="small muted">' + (+S.base.og > 0 ? 'sans surgrip : ' + fr(a.M - S.base.og, 0) + ' g' : 'avec un surgrip : 5 à 7 g de plus') + '</div><div class="k" style="margin-top:12px">Équilibre</div><div class="big">' + fr(a.B, 1) + ' cm</div><div class="small muted">depuis le bout du manche</div></div></div>' +
       '<p>Pose la raquette en travers d\'une règle ou d\'un manche à balai : elle doit tenir en équilibre à <b>' + fr(a.B, 1) + ' cm</b> du bout du manche. Si elle penche côté tête, ajoute un peu de plomb au manche ; côté manche, enlève-en.</p>' +
       '<p class="muted small">Joue deux séances avant de juger, puis note ton ressenti dans le journal d\'essai (onglet Profil).</p>';
   }
@@ -932,12 +1005,14 @@ function renderAt() {
   $('at-prev').disabled = AT.i === 0; $('at-next').textContent = AT.i === n - 1 ? 'Terminé' : 'Suivant';
 }
 function openAt() {
-  AT.steps = atSteps(); AT.i = 0; AT.done = {}; $('atelier').hidden = false; document.body.classList.add('noscroll'); renderAt();
+  AT.back = document.activeElement; AT.steps = atSteps(); AT.i = 0; AT.done = {}; $('atelier').hidden = false; document.body.classList.add('noscroll'); renderAt(); $('at-next').focus();
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { AT.lock = l; }).catch(() => {}); } catch (e) {}
 }
-function closeAt() { $('atelier').hidden = true; document.body.classList.remove('noscroll'); try { AT.lock && AT.lock.release(); } catch (e) {} AT.lock = null; }
+function closeAt() { $('atelier').hidden = true; document.body.classList.remove('noscroll'); try { AT.lock && AT.lock.release(); } catch (e) {} AT.lock = null; if (AT.back && AT.back.focus) AT.back.focus(); }
 function bindAt() {
   $('atelier-open').addEventListener('click', openAt);
+  $('fiche-open').addEventListener('click', printFiche);
+  $('jr-chart').addEventListener('click', e => { const b = e.target.closest('[data-jk]'); if (!b) return; S.jrk = b.dataset.jk; renderJournal(); save(); });
   $('at-close').addEventListener('click', closeAt);
   $('at-prev').addEventListener('click', () => { if (AT.i > 0) { AT.i--; renderAt(); } });
   $('at-next').addEventListener('click', () => { if (AT.i < AT.steps.length - 1) { AT.i++; renderAt(); } else closeAt(); });
@@ -946,6 +1021,47 @@ function bindAt() {
     if (e.target.id === 'at-done') AT.done[AT.i] = e.target.checked;
   });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('atelier').hidden) closeAt(); });
+}
+
+/* ---------- Fiche à imprimer (ou à enregistrer en PDF) pour le cordeur ---------- */
+function printFiche() {
+  const a = EV.all.after, z = EV.all.before, b = S.base, tape = S.tape || 2, pcs = S.pieces.filter(p => +p.w > 0), wt = w => fr(w, w % 1 ? 1 : 0);
+  const rows = pcs.map((pc, i) => {
+    const q = ZBY[pc.z], pair = C.isPair(pc, G);
+    return '<tr><td class="n">' + (i + 1) + '</td><td><b>' + esc(q ? q.l : C.pieceLabel(pc, G)) + '</b><br><span>' + esc(q ? q.how : 'à l\'endroit marqué sur le schéma') + '</span></td><td class="r"><b>' + wt(pc.w) + ' g</b>' + (pair ? '<br>de chaque côté' : '') + '</td><td class="r">' + (q && q.z === 'cap' ? '' : '≈ ' + Math.round(pc.w / tape * 10) + ' cm' + (pair ? ' par côté' : '')) + '</td></tr>';
+  }).join('');
+  const row = (l, f, d) => '<tr><td>' + l + '</td><td class="r">' + f(z) + '</td><td class="r"><b>' + f(a) + '</b></td></tr>';
+  $('fiche').innerHTML = '<header><h1>Sweet Spot · fiche de pose</h1><p>' + new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' }) + (S.cur && (S.saves || []).some(x => x.name === S.cur && setupSig(x) === setupSig(S)) ? ' · réglage « ' + esc(S.cur) + ' »' : '') + '</p></header>' +
+    '<p class="rk"><b>' + esc(b.name) + (b.year ? ' (' + esc(b.year) + ')' : '') + '</b> · ' + esc(strOf().name.replace(/ \(.*\)/, '')) + ' à ' + wt(b.tension || 23) + ' kg' + (+b.og > 0 ? ' · surgrip ' + wt(+b.og) + ' g' : '') + '</p>' +
+    '<div class="fg">' + diagram(pcs, true) + '<div>' +
+    (pcs.length ? '<table><thead><tr><th></th><th>Emplacement</th><th class="r">Plomb</th><th class="r">Bande</th></tr></thead><tbody>' + rows + '</tbody></table><p class="sm">Bande de plomb de 12,7 mm : ' + fr(tape, 1) + ' g pour 10 cm. Total : ' + wt(added()) + ' g.</p>' : '<p>Aucun plomb dans ce réglage.</p>') +
+    '<table><thead><tr><th>Contrôle, ' + esc(ogTxt()) + '</th><th class="r">Sans plomb</th><th class="r">Avec le plomb</th></tr></thead><tbody>' +
+    row('Masse', o => fr(o.M, 0) + ' g') + row('Équilibre (depuis le bout du manche)', o => fr(o.B, 1) + ' cm') + row('Swingweight', o => fr(o.SW, 0)) + row('Twistweight', o => fr(o.TW, 1)) + '</tbody></table></div></div>' +
+    '<p class="sm">Pose d\'abord la moitié, fixée avec du ruban adhésif, et joue deux séances avant de compléter. Valeurs calculées par Sweet Spot : des tendances, pas des mesures.</p>';
+  window.print();
+}
+
+/* ---------- Courbe du journal : ressenti face au calcul, critère par critère ---------- */
+function renderJrChart(J) {
+  const o = $('jr-chart'), list = J.slice(0, 12).reverse();
+  if (list.length < 2) { o.innerHTML = ''; return; }
+  const k = JR.some(([q]) => q === S.jrk) ? S.jrk : 'stability', lab = JR.find(([q]) => q === k)[1];
+  const W = 440, H = 190, L = 30, R = 78, T = 14, B = 30, n = list.length;
+  const x = i => L + (n === 1 ? 0 : i * (W - L - R) / (n - 1)), y = v => T + (10 - v) * (H - T - B) / 10;
+  const felt = list.map(e => e.notes[k]), calc = list.map(e => e.pred[k] / 10), day = e => new Date(e.at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' });
+  let h = [0, 5, 10].map(v => '<line x1="' + L + '" x2="' + (W - R) + '" y1="' + y(v) + '" y2="' + y(v) + '" class="gr"/><text x="' + (L - 8) + '" y="' + (y(v) + 4) + '" class="ax" text-anchor="end">' + v + '</text>').join('');
+  h += list.map((e, i) => (n <= 6 || i % Math.ceil(n / 6) === 0 || i === n - 1) ? '<text x="' + x(i) + '" y="' + (H - 8) + '" class="ax" text-anchor="middle">' + day(e) + '</text>' : '').join('');
+  const line = (vals, c) => '<polyline points="' + vals.map((v, i) => x(i).toFixed(1) + ',' + y(v).toFixed(1)).join(' ') + '" class="ln" style="stroke:var(' + c + ')"/>' + vals.map((v, i) => '<circle cx="' + x(i).toFixed(1) + '" cy="' + y(v).toFixed(1) + '" r="4" class="pt" style="fill:var(' + c + ')"/>').join('');
+  h += line(calc, '--jrb') + line(felt, '--jra');
+  // Étiquettes en bout de courbe, écartées si elles se touchent
+  let yf = y(felt[n - 1]), yc = y(calc[n - 1]); if (Math.abs(yf - yc) < 14) { const m = (yf + yc) / 2, s = yf <= yc ? -1 : 1; yf = m + 7 * s; yc = m - 7 * s; }
+  h += '<text x="' + (W - R + 10) + '" y="' + (yf + 4) + '" class="el">Ressenti</text><text x="' + (W - R + 10) + '" y="' + (yc + 4) + '" class="el">Calcul</text>';
+  // Zones de survol par séance (plus larges que les points)
+  h += list.map((e, i) => '<rect x="' + (x(i) - (W - L - R) / Math.max(1, n - 1) / 2).toFixed(1) + '" y="' + T + '" width="' + ((W - L - R) / Math.max(1, n - 1)).toFixed(1) + '" height="' + (H - T - B) + '" class="hit"><title>' + day(e) + ' · ' + esc(e.setup) + ' — ressenti ' + felt[i] + '/10, calcul ' + fr(calc[i], 1) + '/10</title></rect>').join('');
+  o.innerHTML = '<div class="row jr-k" role="group" aria-label="Critère affiché">' + JR.map(([q, l]) => '<button type="button" class="chip2" data-jk="' + q + '" aria-pressed="' + (q === k) + '">' + l + '</button>').join('') + '</div>' +
+    '<div class="legendrow"><span><i style="background:var(--jra)"></i>Ton ressenti (sur 10)</span><span><i style="background:var(--jrb)"></i>Le calcul (indice ÷ 10)</span></div>' +
+    '<svg class="jr-svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(lab) + ' : ressenti et calcul sur les ' + n + ' dernières séances">' + h + '</svg>' +
+    '<p class="muted small">Si les deux courbes montent et descendent ensemble, le calcul suit ce que tu sens. Le détail des séances est en dessous.</p>';
 }
 
 /* ---------- Explications au survol (ou au toucher) ---------- */
@@ -1010,6 +1126,9 @@ function start(data) {
   if (S.ui !== 2) { S.ui = 2; S.tab = 'lead'; const old = S.pieces; S.pieces = []; addPcs(old); }
   if (!Array.isArray(S.goals)) S.goals = ['stability', 'weight', 'spin'];
   if (!S.gmax) S.gmax = 8;
+  if (!Array.isArray(S.cmp)) S.cmp = defaults().cmp;
+  if (!cmpOk(S.cmp[0])) S.cmp[0] = defaults().cmp[0];
+  if (S.cmp[1] && !cmpOk(S.cmp[1])) S.cmp[1] = '';
   if (!S.base.sid) { S.base.sid = /black code/i.test(S.base.str || '') ? 'blackcode' : 'poly125'; S.base.tension = S.base.tension || 23; }
   G = geomOf(S.base, lenCm());
   if (S3) {
@@ -1017,10 +1136,10 @@ function start(data) {
   }
   if (!gl) { $('nogl').hidden = false; document.querySelectorAll('.s-tools,.s-layers').forEach(el => { el.hidden = true; }); }
   else { S3.setAuto(S.auto); rebuild(); }
-  $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); S.map = 'none'; $('sym').checked = S.sym;
+  $('auto').setAttribute('aria-pressed', String(S.auto)); $('t-heat').setAttribute('aria-pressed', String(S.heat)); $('t-marks').setAttribute('aria-pressed', String(S.marks)); $('t-ba').setAttribute('aria-pressed', String(!!S.ba)); S.map = 'none'; $('sym').checked = S.sym;
   $('ver').textContent = 'v' + VERSION; $('ver-note').textContent = 'Sweet Spot version ' + VERSION + ' · ' + VDATE;
-  bind(); bindMine(); bindHelp(); bindSaves(); bindJournal(); bindAt(); bindStr(); fillRk(); compute();
-  if (!S.swmax) S.swmax = Math.round(Math.max(EV.L.swIdeal + EV.L.swWin, EV.all.before.SW + 4));
+  bind(); bindMine(); bindHelp(); bindSaves(); bindJournal(); bindAt(); bindStr(); fillRk(); compute(); fixSwmax();
+  addEventListener('pagehide', flush); document.addEventListener('visibilitychange', () => { if (document.hidden) flush(); });
   selectTab(S.tab || 'lead');
   render();
   if (window.claude && window.claude.hot && window.claude.hot.snapshot) window.claude.hot.snapshot(() => S);

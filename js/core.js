@@ -318,9 +318,10 @@ function optimizeGoals(base, g, spec, ref, vRef, o) {
   return Object.assign({ i0, all0 }, best);
 }
 
-/* Copier une autre raquette : plomb au manche (x = 8), à 3h/9h et à 12h pour égaler masse, équilibre et swingweight. */
+/* Copier une autre raquette : plomb au manche (x = 8), à 3h/9h et à 12h pour égaler masse, équilibre et swingweight.
+   Positions prises là où le plomb est réellement posé (face intérieure du cadre). */
 function matchRacket(base, g, target) {
-  const xs = [8, g.xc, g.xc + g.af];
+  const xs = [8, piecePos({ track: 'hoop', p: 90 }, g).x, piecePos({ track: 'hoop', p: 0 }, g).x];
   return solveLead(base.m, base.b, base.sw, { sw: target.sw, bal: target.b, mass: target.m }, xs);
 }
 

@@ -49,16 +49,6 @@ const FIELDS = [
   ['Mon physique', 's', '0 = faible · 10 = excellent', [['phys', 'Force, gabarit'], ['move', 'Déplacement'], ['cons', 'Centrage des frappes']]],
   ['Ce que je veux', 'g', '0 = pas important · 10 = priorité', [['lift', 'Lifter davantage'], ['flat', 'Frapper fort et à plat'], ['net', 'Monter au filet'], ['aggr', 'Jouer agressif, prendre tôt'], ['arm', 'Ménager mon bras']]]
 ];
-/* Recettes classiques. w = grammes par côté pour les paires. */
-const RECIPES = [
-  { id: 'volley', name: 'Mur au filet', sub: '2 g à 3h et 9h', why: 'Plus de twistweight : la volée bloquée tient sur les impacts décentrés.', pcs: [{ track: 'hoop', p: 90, w: 2, sym: true }] },
-  { id: 'lift', name: 'Lift stable', sub: '1,5 g à 10h et 2h', why: 'Le compromis du lifteur : stabilité et un peu de masse en tête, la vitesse de tête reste là.', pcs: [{ track: 'hoop', p: 60, w: 1.5, sym: true }] },
-  { id: 'flat', name: 'Balle lourde', sub: '3 g à 12h', why: 'Plus de pénétration pour la frappe à plat, au prix de la maniabilité.', pcs: [{ track: 'hoop', p: 0, w: 3, sym: false }] },
-  { id: 'polar', name: 'Polarisée', sub: '2 g à 12h, 8 g au manche', why: 'Masse aux deux extrémités : stabilité, swingweight en hausse, maniabilité préservée.', pcs: [{ track: 'hoop', p: 0, w: 2, sym: false }, { track: 'axis', p: 8, w: 8, sym: false }] },
-  { id: 'pro', name: 'Réglage pro', sub: '1 g à 12h, 1,5 g à 3h/9h, 6 g au manche', why: 'Plus lourde partout, comme les cadres de tournée : il faut le bras pour la manier.', pcs: [{ track: 'hoop', p: 0, w: 1, sym: false }, { track: 'hoop', p: 90, w: 1.5, sym: true }, { track: 'axis', p: 8, w: 6, sym: false }] }
-];
-/* Ajouts rapides : [libellé, piste, position, paire] */
-const QUICK = [['12h', 'hoop', 0, false], ['10h · 2h', 'hoop', 60, true], ['3h · 9h', 'hoop', 90, true], ['4h · 8h', 'hoop', 120, true], ['6h', 'hoop', 180, false], ['Gorge', 'throat', 0.5, true], ['Cœur', 'axis', 25, false], ['Manche', 'axis', 8, false], ['Capuchon', 'axis', 1, false]];
 const STRINGS = 16;   // masse d'un cordage 16×19 posé, en grammes
 /* Peintures approximatives (couleurs dominantes du modèle, sans logo). top : haut du tamis ; low : bas du tamis ; throat : gorge et cœur ;
    stripe : liseré de la gorge ; rim : rainure des œillets ; edge : bords du haut du tamis ; bumper, cap : protège-tête et capuchon ; ring : bague du capuchon. */
@@ -152,6 +142,6 @@ const PROS = [
   { id: 'fritz', name: 'Taylor Fritz', frame: 'Head Radical (moule pro TGT 260.3)', m: 321, b: 33.4, sw: 330, strings: 'Boyau en montants, Head Hawk en travers, environ 23 kg', conf: 'low', note: 'Chiffres cordés déduits ; les sources se contredisent.', url: 'https://www.dadracket.com/?p=5342' },
   { id: 'tsitsipas', name: 'Stefanos Tsitsipas', frame: 'Wilson Blade 98 18×20 (ancien moule pro)', m: 335, b: 32.7, sw: 345, strings: 'Hybride avec boyau', conf: 'low', note: 'Milieu des fourchettes publiées : 325 à 340 g, swingweight 339 à 359.', url: 'https://www.tennisnerd.net/gear/racquets/pro-player-racquets/stefanos-tsitsipas-racquet/17305' }
 ];
-const api = { PROS, STRING_LIST, MAT_LABEL, XT, CATALOG, PLAYER, FIELDS, RECIPES, QUICK, STRINGS, PAINTS, paintOf };
+const api = { PROS, STRING_LIST, MAT_LABEL, XT, CATALOG, PLAYER, FIELDS, STRINGS, PAINTS, paintOf };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Data = api;
 })(typeof self !== 'undefined' ? self : this);

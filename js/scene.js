@@ -18,6 +18,8 @@ let R, scene, cam, host, cbs, root3, swingG, twistG, mine = null, other = null, 
 let fovT = Math.tan(16 * Math.PI / 180);
 const view = { pitch: 0.12, yaw: -0.62, roll: -0.16 }, tgt = Object.assign({}, view);
 let zoom = 1, zoomT = 1, auto = true, pause = 0, drag = null, pinch = null, demo = null, last = 0, W = 1, H = 1, info = {};
+/* Rendu à la demande : on ne redessine que si quelque chose bouge (rotation, transition, mise à jour) et si la scène est à l'écran */
+let dirty = true, onScreen = true;
 const ptrs = new Map(), ray = new T.Raycaster(), ndc = new T.Vector2(), tags = {};
 const reduce = root.matchMedia && root.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -133,7 +135,7 @@ function buildRacket(spec, paintKey) {
   const strings = new T.Mesh(sg, new T.MeshBasicMaterial({ map: tex, transparent: true, side: T.DoubleSide, depthWrite: false, toneMapped: false }));
   grp.add(strings);
   const small = document.createElement('canvas'); small.width = 44; small.height = Math.round(44 * as / bs);
-  return { grp, frame, strings, cv, ctx: cv.getContext('2d'), small, tex, g, spec, Y0, as, bs, paint: paintKey };
+  return { grp, frame, strings, cv, ctx: cv.getContext('2d'), small, tex, g, spec, Y0, as, bs, paint: paintKey, mapMode: 'none', sk: null, pk: null };
 }
 function disposeRacket(rk) {
   if (!rk) return;
@@ -152,7 +154,21 @@ function ramp(v) {
   for (let i = 1; i < RAMP.length; i++) if (v <= RAMP[i][0]) { const a = RAMP[i - 1], b = RAMP[i], t = (v - a[0]) / (b[0] - a[0]); return [1, 2, 3, 4].map(k => a[k] + (b[k] - a[k]) * t); }
   return RAMP[RAMP.length - 1].slice(1);
 }
-function drawStrings(rk, ea, heat) {
+/* Contour de la zone d'impact (restitution ≥ seuil) d'une autre configuration : points sombres sur le bord */
+function drawOutline(rk, ea0) {
+  const { ctx, g, as, bs } = rk, w = rk.cv.width, h = rk.cv.height, go = g.o || g, nx = 110, ny = Math.round(110 * as / bs), inn = [];
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = g.xc + as - (j + 0.5) / ny * 2 * as, y = -bs + (i + 0.5) / nx * 2 * bs, u = (x - g.xc) / as, v = y / bs;
+    inn.push(Math.abs(u) ** g.n + Math.abs(v) ** g.n <= 1 && ea0(go.xc + (x - g.xc) * go.a / g.a, y * go.b / g.b) >= C.SWEET);
+  }
+  ctx.fillStyle = 'rgba(28,19,16,0.85)';
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    if (!inn[j * nx + i] || (i + j) % 2) continue;
+    const edge = i === 0 || j === 0 || i === nx - 1 || j === ny - 1 || !inn[j * nx + i - 1] || !inn[j * nx + i + 1] || !inn[(j - 1) * nx + i] || !inn[(j + 1) * nx + i];
+    if (edge) { ctx.beginPath(); ctx.arc((i + 0.5) / nx * w, (j + 0.5) / ny * h, 2.6, 0, Math.PI * 2); ctx.fill(); }
+  }
+}
+function drawStrings(rk, ea, heat, ea0) {
   const { ctx, cv, g, as, bs, small } = rk, w = cv.width, h = cv.height;
   ctx.clearRect(0, 0, w, h); ctx.save();
   ctx.beginPath(); for (let i = 0; i <= 120; i++) { const r = i / 120 * Math.PI * 2, e = 2 / g.n, X = w / 2 + w / 2 * Math.sign(Math.cos(r)) * Math.abs(Math.cos(r)) ** e, Y = h / 2 + h / 2 * Math.sign(Math.sin(r)) * Math.abs(Math.sin(r)) ** e; i ? ctx.lineTo(X, Y) : ctx.moveTo(X, Y); } ctx.clip();
@@ -165,6 +181,7 @@ function drawStrings(rk, ea, heat) {
     }
     sx.putImageData(img, 0, 0); ctx.imageSmoothingEnabled = true; ctx.drawImage(small, 0, 0, w, h);
   }
+  if (ea0) drawOutline(rk, ea0);
   ctx.restore(); rk.tex.needsUpdate = true;
 }
 
@@ -222,6 +239,9 @@ function leadMesh(rk, pc, side, w, mat) {
 }
 function setPieces(pieces, sel) {
   if (!mine) return;
+  const key = JSON.stringify(pieces.map(p => [p.id, p.track, p.p, p.side, p.sym, p.w])) + '|' + sel;
+  if (key === mine.pk) return;
+  mine.pk = key;
   while (leadG.children.length) { const o = leadG.children.pop(); o.geometry.dispose(); }
   for (const pc of pieces) {
     const w = +pc.w || 0; if (w <= 0) continue;
@@ -245,7 +265,9 @@ function makeMarks() {
   const dash = new T.LineDashedMaterial({ color: '#ffffff', dashSize: 1.2, gapSize: 0.8, transparent: true, opacity: 0.8 });
   const swl = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(-20, 0, 0), new T.Vector3(20, 0, 0)]), dash); swl.computeLineDistances(); swl.name = 'swl';
   const twl = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(0, -40, 0), new T.Vector3(0, 40, 0)]), dash); twl.computeLineDistances(); twl.name = 'twl';
-  markG.add(cg, cg0, cop, swl, twl);
+  const cop0 = new T.Mesh(new T.TorusGeometry(1.05, 0.1, 8, 48), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.5 })); cop0.name = 'cop0';
+  const link = n => { const l = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(), new T.Vector3(0, 1, 0)]), new T.LineDashedMaterial({ color: '#ffffff', dashSize: 0.5, gapSize: 0.4, transparent: true, opacity: 0.9 })); l.name = n; return l; };
+  markG.add(cg, cg0, cop, cop0, swl, twl, link('cgL'), link('copL'));
   ghost = new T.Mesh(new T.SphereGeometry(0.9, 20, 14), new T.MeshBasicMaterial({ color: BALLY, transparent: true, opacity: 0.85 }));
   ghost.visible = false;
 }
@@ -253,11 +275,17 @@ function placeMarks() {
   if (!mine) return;
   const Y0 = mine.Y0, st1 = info.st1, st0 = info.st0;
   const m = n => markG.getObjectByName(n);
-  markG.visible = !!info.marks;
+  const mk = !!info.marks, ba = !!info.ba;
+  markG.visible = mk || ba;
+  for (const n of ['cg', 'cop', 'swl', 'twl']) m(n).visible = mk;
   if (!st1) return;
   m('cg').position.set(0, st1.B - Y0, 0);
-  m('cg0').position.set(0, st0.B - Y0, 0); m('cg0').visible = Math.abs(st1.B - st0.B) > 0.05;
+  m('cg0').position.set(0, st0.B - Y0, 0); m('cg0').visible = ba || (mk && Math.abs(st1.B - st0.B) > 0.05);
   m('cop').position.set(0, st1.cop - Y0, 0.06);
+  m('cop0').position.set(0, st0.cop - Y0, 0.06); m('cop0').visible = ba;
+  // Traits avant → après, décalés sur le côté pour rester visibles (cg à 3 cm, cop à 3 cm de l'autre côté)
+  const setL = (n, x, a, b) => { const l = m(n), p = l.geometry.attributes.position; p.setXYZ(0, x, a - Y0, 0.3); p.setXYZ(1, x, b - Y0, 0.3); p.needsUpdate = true; l.geometry.computeBoundingSphere(); l.computeLineDistances(); l.visible = ba && Math.abs(a - b) > 0.05; };
+  setL('cgL', 2.6, st0.B, st1.B); setL('copL', -2.6, st0.cop, st1.cop);
   m('swl').position.set(0, C.PIVOT - Y0, 0);
   m('twl').position.set(0, 0, 0);
 }
@@ -270,7 +298,8 @@ function place(el, obj, local, show) {
   tmpV.copy(local); obj.localToWorld(tmpV); tmpV.project(cam);
   if (tmpV.z > 1) { el.style.opacity = 0; return; }
   // Étiquettes à droite du point : on les garde à gauche du panneau de réglages
-  const px = (tmpV.x + 1) / 2 * W, lim = W - RES.right - 16 - (el.classList.contains('tw') ? 0 : el.offsetWidth);
+  if (el._w == null) el._w = el.offsetWidth;
+  const px = (tmpV.x + 1) / 2 * W, lim = W - RES.right - 16 - (el.classList.contains('tw') ? 0 : el._w);
   el.style.opacity = 1; el.style.left = Math.min(px, lim).toFixed(1) + 'px'; el.style.top = ((1 - tmpV.y) / 2 * H).toFixed(1) + 'px';
 }
 
@@ -327,6 +356,8 @@ function measure() {
   const pn = document.querySelector('.panel');
   RES.right = pn && getComputedStyle(pn).position === 'absolute' ? Math.max(0, host.getBoundingClientRect().right - pn.getBoundingClientRect().left + 16) : 0;
   RES.top = h && W < 640 ? Math.min(96, h.offsetHeight - 10) : 56;
+  for (const k in tags) tags[k]._w = null;
+  dirty = true;
 }
 function fit() {
   const aspect = Math.max(0.3, (W - RES.right) / H), duel = !!other, hN = 68, wN = duel ? 76 : 38;
@@ -336,10 +367,16 @@ function fit() {
 function frame(now) {
   requestAnimationFrame(frame);
   const dt = Math.min(0.05, (now - last) / 1000 || 0); last = now;
-  if (auto && !drag && !demo && now > pause && !reduce) tgt.yaw += dt * 0.32;
+  if (!onScreen) return;
+  const spin = auto && !drag && !demo && now > pause && !reduce;
+  if (spin) tgt.yaw += dt * 0.32;
   const k = 1 - Math.exp(-dt * 7);
-  for (const key of ['pitch', 'yaw', 'roll']) view[key] += (tgt[key] - view[key]) * k;
+  let moving = spin || !!demo || dirty;
+  for (const key of ['pitch', 'yaw', 'roll']) { const d = tgt[key] - view[key]; if (Math.abs(d) > 1e-4) moving = true; view[key] += d * k; }
+  if (Math.abs(zoomT - zoom) > 1e-4) moving = true;
   zoom += (zoomT - zoom) * k;
+  if (!moving) return;
+  dirty = false;
   root3.rotation.set(view.pitch, view.yaw, view.roll);
   const D = fit() * zoom, upp = 2 * D * fovT / H, dy = (RES.bot - RES.top) / 2 * upp, dx = RES.right / 2 * upp;
   cam.position.set(dx, 2 - dy, D); cam.lookAt(dx, -1 - dy, 0);
@@ -371,6 +408,7 @@ function pick(e, withLeads) {
   return { snap: C.snap(p.y + mine.Y0, p.x, mine.g) };
 }
 function showGhost(s) {
+  dirty = true;
   if (!s) { ghost.visible = false; return; }
   const q = C.piecePos(s, mine.g); ghost.position.set(q.y, q.x - mine.Y0, s.track === 'axis' ? 1.9 : 0); ghost.visible = true;
 }
@@ -440,11 +478,12 @@ const S3 = {
     const cvs = R.domElement;
     cvs.addEventListener('pointerdown', onDown); cvs.addEventListener('pointermove', onMove); cvs.addEventListener('pointerup', onUp);
     cvs.addEventListener('pointercancel', e => { ptrs.delete(e.pointerId); drag = null; pinch = null; });
-    cvs.addEventListener('pointerleave', () => { if (!drag) { ghost.visible = false; cbs.onHover && cbs.onHover(null); } });
+    cvs.addEventListener('pointerleave', () => { if (!drag) { ghost.visible = false; dirty = true; cbs.onHover && cbs.onHover(null); } });
     cvs.addEventListener('wheel', e => { e.preventDefault(); zoomT = clamp(zoomT * Math.exp(e.deltaY * 0.0012), 0.45, 1.7); }, { passive: false });
     cvs.addEventListener('dblclick', () => S3.setView('trois'));
     const ro = new ResizeObserver(() => { W = Math.max(1, host.clientWidth); H = Math.max(1, host.clientHeight); R.setSize(W, H, false); cam.aspect = W / H; cam.updateProjectionMatrix(); measure(); });
     ro.observe(host);
+    if (root.IntersectionObserver) new IntersectionObserver(es => { onScreen = es[es.length - 1].isIntersecting; dirty = true; }).observe(host);
     if (reduce) auto = false;
     requestAnimationFrame(frame);
     S3.ok = true; return true;
@@ -455,25 +494,28 @@ const S3 = {
     mine.grp.add(leadG, markG, ghost);
     twistG.add(mine.grp);
     swingG.position.y = C.PIVOT - mine.Y0; twistG.position.y = -(C.PIVOT - mine.Y0);
-    S3.layout();
+    S3.layout(); dirty = true;
   },
   setDuel(spec) {
     disposeRacket(other); other = null;
-    if (spec) { other = buildRacket(spec, 'a'); twistG.add(other.grp); drawStrings(other, spec.ea, true); tags.n2.textContent = spec.name; }
+    if (spec) { other = buildRacket(spec, 'a'); twistG.add(other.grp); drawStrings(other, spec.ea, true); tags.n2.textContent = spec.name; tags.n2._w = null; }
     host.classList.toggle('duel', !!spec);
-    S3.layout();
+    S3.layout(); dirty = true;
   },
   layout() {
     if (!mine) return;
     const off = other ? (mine.g.bf + (other ? other.g.bf : 0)) / 2 + 3 : 0;
     mine.grp.position.x = other ? -off : 0; if (other) other.grp.position.x = off;
   },
-  setNames(a) { tags.n1.textContent = a; },
+  setNames(a) { tags.n1.textContent = a; tags.n1._w = null; dirty = true; },
   update(o) {
     info = o; measure();
     if (!mine) return;
-    drawStrings(mine, o.ea, o.heat);
-    applyMap(mine, o.map || 'none', o.st1);
+    // Carte du tamis : redessinée seulement si la raquette ou l'affichage a changé (eaKey fourni par l'appli)
+    const sk = o.eaKey == null ? null : o.eaKey + '|' + !!o.heat + '|' + (o.ea0 ? o.eaKey0 : '');
+    if (sk == null || sk !== mine.sk) { drawStrings(mine, o.ea, o.heat, o.ea0); mine.sk = sk; }
+    const mode = o.map || 'none';
+    if (mode !== 'none' || mine.mapMode !== 'none') { applyMap(mine, mode, o.st1); mine.mapMode = mode; }
     setPieces(o.pieces || [], o.sel);
     placeMarks();
   },
@@ -482,7 +524,7 @@ const S3 = {
     const turns = Math.round((view.yaw - V[1]) / (Math.PI * 2));
     tgt.pitch = V[0]; tgt.yaw = V[1] + turns * Math.PI * 2; tgt.roll = V[2]; zoomT = 1;
   },
-  setAuto(on) { auto = !!on && !reduce; },
+  setAuto(on) { auto = !!on && !reduce; dirty = true; },
   get auto() { return auto; },
   demoTwist(runs) {
     if (!mine) return; ballMesh(); S3.setView('face'); tgt.yaw = -0.3; tgt.pitch = 0.08;
