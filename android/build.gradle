@@ -1,0 +1,3 @@
+plugins { id 'com.android.application' version '8.9.1' apply false }
+// Hors du dossier du projet : OneDrive verrouille les fichiers de compilation
+subprojects { layout.buildDirectory = new File(System.getProperty('java.io.tmpdir'), "sweet-spot-android/${name}") }

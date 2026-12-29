@@ -1,0 +1,37 @@
+plugins { id 'com.android.application' }
+
+// Clé de signature : gardée hors du dépôt public (dossier « android-signature » à côté de « app »)
+def signFile = rootProject.file('../../android-signature/signature.properties')
+def sign = new Properties()
+if (signFile.exists()) signFile.withInputStream { sign.load(it) }
+// À augmenter seulement quand le code Android change, avec android/version.json
+def shell = new groovy.json.JsonSlurper().parse(rootProject.file('version.json'))
+
+android {
+    namespace 'io.github.melvinidroid.sweetspot'
+    compileSdk 36
+    buildFeatures { buildConfig true }
+    defaultConfig {
+        applicationId 'io.github.melvinidroid.sweetspot'
+        minSdk 30
+        targetSdk 36
+        versionCode shell.versionCode
+        versionName shell.versionName
+        buildConfigField 'String', 'SITE', '"https://melvini-droid.github.io/sweet-spot/"'
+    }
+    signingConfigs {
+        release {
+            if (signFile.exists()) {
+                storeFile new File(signFile.parentFile, sign.getProperty('storeFile'))
+                storePassword sign.getProperty('storePassword')
+                keyAlias sign.getProperty('keyAlias')
+                keyPassword sign.getProperty('storePassword')
+            }
+        }
+    }
+    buildTypes {
+        // Version d'essai : lit le serveur local (adb reverse tcp:8766 tcp:8766)
+        debug { applicationIdSuffix '.essai'; buildConfigField 'String', 'SITE', '"http://localhost:8766/"' }
+        release { signingConfig signingConfigs.release }
+    }
+}

@@ -71,12 +71,14 @@ p{margin:0}
 .top button{background:rgba(28,19,16,.22);border:0;color:#fff;border-radius:999px;min-height:40px;min-width:44px;padding:0 14px;cursor:pointer;font-weight:600;font-size:16px}
 .top button:disabled{opacity:.4;cursor:default}
 .top #install{background:#fff;color:#1c1310}
+.top #install{white-space:nowrap}
+@media(max-width:560px){.top:has(#install:not([hidden])){gap:8px}.top:has(#install:not([hidden])) .ver,.top #install .w{display:none}}
 .welcome{background:var(--ink);color:var(--panel);border-radius:24px;padding:18px;display:grid;gap:12px}
 .welcome .f{color:inherit;opacity:.9}
 .welcome .btn.pri{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .welcome .muted{color:inherit;opacity:.75}
 .main{display:grid;grid-template-columns:minmax(0,1fr);position:relative}
-@media (min-width:980px){
+@media (min-width:980px),(min-width:640px) and (min-height:560px){
   .app{height:100%}
   .main{min-height:0}
   .stage{height:auto!important;--pr:calc(var(--pw) + 36px)}
@@ -140,8 +142,8 @@ details.more.sm summary{font-size:15px;min-height:36px;color:var(--muted)}
 .demo-cap b{font:700 18px/1.2 var(--title);display:block}
 .nogl{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;z-index:2}
 @media (min-width:980px) and (max-width:1279px){.legend{right:auto;left:20px;top:auto;bottom:calc(var(--dockh,170px) + 12px);width:158px;padding:8px 10px}.legend p{font-size:12px}.tag.tw{display:none}.hud>div{padding:10px 11px}}
-@media (max-width:979px) and (pointer:coarse){.stage canvas.gl{touch-action:pan-y}}
-@media (max-width:640px){
+@media (max-width:639.98px) and (pointer:coarse),(max-width:979px) and (max-height:559.98px) and (pointer:coarse){.stage canvas.gl{touch-action:pan-y}}
+@media (max-width:639.98px){
   .stage{height:clamp(500px,76svh,740px)}
   .s-head{width:auto;right:16px}
   .s-head h1{font-size:34px}
@@ -156,9 +158,29 @@ details.more.sm summary{font-size:15px;min-height:36px;color:var(--muted)}
   .legend{display:none}
 }
 
+/* Pliable ouvert, petite tablette : deux colonnes, la raquette à gauche, le panneau à droite */
+@media (min-width:640px) and (max-width:979px) and (min-height:560px){
+  :root{--pw:clamp(356px,47vw,460px)}
+  .stage{--pr:calc(var(--pw) + 20px)}
+  .panel{right:12px;bottom:12px}
+  .s-head{width:auto;right:calc(var(--pr) + 12px)}
+  .s-head h1{font-size:30px}
+  .s-head p{font-size:14px}
+  .legend,.tag.sw,.tag.tw,.pill.hint{display:none}
+  .s-tools{top:auto;bottom:calc(var(--dockh,190px) + 8px);right:calc(var(--pr) + 10px);background:transparent;padding:0}
+  .s-tools .pill:not(.sq){display:none}
+  .s-tools .pill.sq{background:rgba(28,19,16,.24)}
+  .s-layers{padding:0 12px}
+  .s-layers .pill{padding:0 12px;font-size:13.5px}
+  .hud{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:0 12px}
+  .hud>div{padding:9px 10px;border-radius:16px}
+  .hud .v{font-size:20px}
+  .hud .l,.hud .d{font-size:12.5px}
+}
+
 /* ---- Panneau ---- */
 .panel{background:var(--panel);color:var(--ink)}
-@media (max-width:979px){.panel{border-radius:28px 28px 0 0;margin-top:-24px;position:relative;z-index:6}}
+@media (max-width:639.98px),(max-width:979px) and (max-height:559.98px){.panel{border-radius:28px 28px 0 0;margin-top:-24px;position:relative;z-index:6}}
 .tabs{position:sticky;top:0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:0;padding:14px 16px 10px;background:var(--panel)}
 .tabs::before{content:"";position:absolute;inset:14px 16px 10px;border-radius:999px;background:var(--soft);z-index:-1}
 .tabs button{min-height:44px;border:0;border-radius:999px;background:transparent;color:var(--muted);font-weight:600;font-size:15px;cursor:pointer}
@@ -267,7 +289,7 @@ label.f{display:grid;gap:5px;font-size:13.5px;font-weight:600;color:var(--muted)
 .pgh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;align-items:baseline;margin-bottom:2px}
 .prof .r{grid-template-columns:150px minmax(0,1fr) 28px}
 .prof .pv{font-size:18px;font-weight:700;text-align:right}
-@media(max-width:420px){.prof .r{grid-template-columns:118px minmax(0,1fr) 24px}}
+@media(max-width:420px),(min-width:640px) and (max-width:979px) and (min-height:560px){.prof .r{grid-template-columns:118px minmax(0,1fr) 24px}}
 /* Réglage : objectifs, curseurs, impact */
 .goals{display:flex;flex-wrap:wrap;gap:8px}
 .goals button{min-height:42px;padding:0 15px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;font-size:14.5px;cursor:pointer}
@@ -317,7 +339,7 @@ details.more>*+*{margin-top:10px}
 .gbar{position:sticky;bottom:0;z-index:4;margin:0 calc(-1 * max(20px,env(safe-area-inset-right,0px))) -40px;padding:12px 20px calc(12px + env(safe-area-inset-bottom,0px));background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -12px 24px rgba(70,20,5,.08);display:flex;flex-wrap:wrap;gap:6px;align-items:center}
 .gbar .gl{margin-right:4px}
 .gbar .gl b{font-size:20px}
-@media(max-width:420px){.zr{grid-template-columns:78px minmax(0,1fr) 58px;column-gap:8px;padding:6px 8px}.mr{grid-template-columns:86px repeat(5,minmax(0,1fr))}.lims{grid-template-columns:1fr}}
+@media(max-width:420px),(min-width:640px) and (max-width:979px) and (min-height:560px){.zr{grid-template-columns:78px minmax(0,1fr) 58px;column-gap:8px;padding:6px 8px}.mr{grid-template-columns:86px repeat(5,minmax(0,1fr))}.lims{grid-template-columns:1fr}}
 /* Réglages enregistrés, journal, mode atelier */
 .saves{display:flex;gap:8px;align-items:flex-end;flex-wrap:wrap}
 .saves .f{flex:1 1 200px}
@@ -350,7 +372,13 @@ body.noscroll{overflow:hidden}
 .at-svg .bl{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:5 4}
 @media(max-width:480px){.at-grid{grid-template-columns:110px minmax(0,1fr)}.at-svg{width:110px}.at-grid .big{font-size:44px}.atelier{padding:0}.at-in{border-radius:0;height:100%}}
 .tabs button{font-size:14px;padding:0 4px}
-@media(max-width:420px){.tabs{gap:2px;padding:12px 8px 8px}.tabs::before{inset:12px 8px 8px}.tabs button{font-size:12.5px;padding:0 2px}}
+@media(max-width:420px),(min-width:640px) and (max-width:979px) and (min-height:560px){.tabs{gap:2px;padding:12px 8px 8px}.tabs::before{inset:12px 8px 8px}.tabs button{font-size:12.5px;padding:0 2px}}
+/* Appli Android proposée dans le navigateur */
+.apk{border:0;border-radius:28px;padding:22px;width:min(460px,calc(100vw - 24px));background:var(--panel);color:var(--ink)}
+.apk::backdrop{background:rgba(28,12,6,.55)}
+.apk p,.apk ol{margin:12px 0}.apk ol{padding-left:22px;display:grid;gap:18px}
+.apk li .btn{margin-top:10px;display:inline-flex;align-items:center;text-decoration:none}
+.apk form{text-align:right}
 /* Courbe du journal */
 .jr-k{gap:6px}
 .chip2{min-height:36px;padding:0 12px;border-radius:999px;border:1.5px solid var(--line);background:var(--panel);font-weight:600;font-size:13.5px;cursor:pointer}
@@ -655,8 +683,17 @@ body.noscroll{overflow:hidden}
     <footer><button class="btn" type="button" id="at-prev">Précédent</button><button class="btn pri" type="button" id="at-next">Suivant</button></footer>
   </div>
 </div>
+<dialog class="apk" id="apk" aria-labelledby="apk-t">
+  <h2 id="apk-t">Sweet Spot pour Android</h2>
+  <p>Une vraie appli, adaptée aux téléphones pliables. Elle se met à jour toute seule et marche hors ligne.</p>
+  <ol>
+    <li><b>Télécharge puis ouvre le fichier.</b> Android demande une fois d'autoriser l'installation depuis ton navigateur.<br><a class="btn pri" id="apk-dl" href="https://github.com/melvini-droid/sweet-spot/releases/latest/download/sweet-spot.apk">Télécharger l'appli</a></li>
+    <li><b>Une fois installée, envoie-lui tes réglages.</b> Raquette, plomb, objectifs et profil. Les réglages enregistrés et le journal restent ici.<br><button class="btn" type="button" id="apk-move">Transférer mes réglages</button></li>
+  </ol>
+  <form method="dialog"><button class="btn sm">Fermer</button></form>
+</dialog>
 <div class="fiche" id="fiche"></div>
-<script defer src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script defer src="js/three.min.js"></script>
 <script defer src="js/core.js"></script>
 <script defer src="js/data.js"></script>
 <script defer src="js/scene.js"></script>
@@ -667,12 +704,25 @@ body.noscroll{overflow:hidden}
   if ('serviceWorker' in navigator && /^https:|^http:\/\/localhost|^http:\/\/127\./.test(location.href)) {
     try {
       var had = !!navigator.serviceWorker.controller, reloaded = false;
-      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { reg.update(); }).catch(function () {});
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) { if (reg.active) had = true; reg.update(); }).catch(function () {});
       // Nouvelle version installée : on recharge une fois pour l'afficher
-      navigator.serviceWorker.addEventListener('controllerchange', function () { if (had && !reloaded) { reloaded = true; location.reload(); } });
+      navigator.serviceWorker.addEventListener('controllerchange', function () { if (had && !reloaded) { reloaded = true; location.reload(); } had = true; });
     } catch (e) {}
   }
+  // Retour dans l'appli restée ouverte : on regarde s'il y a une nouvelle version (sauf pendant une pose de plomb)
+  var seen = Date.now();
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden || !navigator.serviceWorker || Date.now() - seen < 6e4 || !document.getElementById('atelier').hidden) return;
+    seen = Date.now();
+    navigator.serviceWorker.getRegistration().then(function (g) { if (g) return g.update(); }).catch(function () {});
+  });
   var ev = null, b = document.getElementById('install');
+  // Android : on propose l'appli (APK) plutôt que la PWA ; ailleurs, l'installation du navigateur
+  if (/Android/.test(navigator.userAgent)) {
+    if (!window.SweetSpotApp) { b.innerHTML = 'Appli<span class="w">&nbsp;Android</span>'; b.title = 'Télécharger l\'appli Android'; b.hidden = false; b.addEventListener('click', function () { document.getElementById('apk').showModal(); }); }
+    addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); });
+    return;
+  }
   addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); ev = e; b.hidden = false; });
   b.addEventListener('click', function () { if (!ev) return; ev.prompt(); ev.userChoice.finally(function () { ev = null; b.hidden = true; }); });
   addEventListener('appinstalled', function () { b.hidden = true; });

@@ -8,7 +8,9 @@ const sg = (v, d = 1) => { const z = Math.abs(v) < 0.5 * 10 ** -d; return z ? '0
 const cls = (v, good) => Math.abs(v) < 1e-6 ? '' : ((v > 0) === good ? 'up' : 'down');
 const KEY = 'tunelab_v1';
 /* Version de l'appli : à augmenter à chaque mise en ligne (et CACHE dans sw.js avec) */
-const VERSION = '2.8.0', VDATE = '21 décembre 2026';
+const VERSION = '2.9.0', VDATE = '29 décembre 2026';
+/* Présent seulement dans l'appli Android : impression, presse-papiers, écran allumé */
+const APP = window.SweetSpotApp || null;
 /* Emplacements à curseur. pair : même poids de chaque côté (le curseur règle un côté). */
 const ZS = [
   { z: 'top', l: '12h', track: 'hoop', p: 0, pair: false, max: 8, how: 'au sommet du tamis, à l\'intérieur du cadre ou sous le protège-tête' },
@@ -476,7 +478,7 @@ function renderGame() {
 }
 function applyPcs(pcs) {
   push(); setAll(pcs); render();
-  if (window.innerWidth < 980) $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
+  if (getComputedStyle(document.querySelector('.panel')).position !== 'absolute') $('stage').scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 /* ---------- Comparer ---------- */
@@ -850,7 +852,11 @@ function bindMine() {
   $('share').addEventListener('click', () => {
     const url = packLink(), o = $('share-out');
     const done = ok => { o.innerHTML = ok ? 'Lien copié. Colle-le dans un message ou dans ton navigateur sur un autre appareil.' : 'Copie ce lien : <input class="in" readonly value="' + esc(url) + '" onclick="this.select()">'; };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
+    if (APP) { APP.copy(url); done(true); } else if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(() => done(true), () => done(false)); else done(false);
+  });
+  // Ouvre l'appli Android avec le lien de réglages (rien ne se passe si elle n'est pas installée)
+  $('apk-move').addEventListener('click', () => {
+    location.href = 'intent://' + packLink().replace(/^.*?#/, SITE.replace('https://', '') + '#') + '#Intent;scheme=https;package=io.github.melvinidroid.sweetspot;end';
   });
   $('reset-all').addEventListener('click', () => {
     if (!confirm('Effacer tous tes réglages sur cet appareil (raquette, plomb, profil) ?')) return;
@@ -1006,9 +1012,10 @@ function renderAt() {
 }
 function openAt() {
   AT.back = document.activeElement; AT.steps = atSteps(); AT.i = 0; AT.done = {}; $('atelier').hidden = false; document.body.classList.add('noscroll'); renderAt(); $('at-next').focus();
+  if (APP) APP.keepAwake(true);
   try { navigator.wakeLock && navigator.wakeLock.request('screen').then(l => { AT.lock = l; }).catch(() => {}); } catch (e) {}
 }
-function closeAt() { $('atelier').hidden = true; document.body.classList.remove('noscroll'); try { AT.lock && AT.lock.release(); } catch (e) {} AT.lock = null; if (AT.back && AT.back.focus) AT.back.focus(); }
+function closeAt() { if (APP) APP.keepAwake(false); $('atelier').hidden = true; document.body.classList.remove('noscroll'); try { AT.lock && AT.lock.release(); } catch (e) {} AT.lock = null; if (AT.back && AT.back.focus) AT.back.focus(); }
 function bindAt() {
   $('atelier-open').addEventListener('click', openAt);
   $('fiche-open').addEventListener('click', printFiche);
@@ -1038,7 +1045,7 @@ function printFiche() {
     '<table><thead><tr><th>Contrôle, ' + esc(ogTxt()) + '</th><th class="r">Sans plomb</th><th class="r">Avec le plomb</th></tr></thead><tbody>' +
     row('Masse', o => fr(o.M, 0) + ' g') + row('Équilibre (depuis le bout du manche)', o => fr(o.B, 1) + ' cm') + row('Swingweight', o => fr(o.SW, 0)) + row('Twistweight', o => fr(o.TW, 1)) + '</tbody></table></div></div>' +
     '<p class="sm">Pose d\'abord la moitié, fixée avec du ruban adhésif, et joue deux séances avant de compléter. Valeurs calculées par Sweet Spot : des tendances, pas des mesures.</p>';
-  window.print();
+  if (APP) APP.print(); else window.print();
 }
 
 /* ---------- Courbe du journal : ressenti face au calcul, critère par critère ---------- */

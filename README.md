@@ -13,4 +13,6 @@ Atelier 3D pour personnaliser une raquette de tennis avec du plomb.
 
 Page statique, sans installation : ouvre `index.html` ou la version en ligne (GitHub Pages).
 
+Appli Android (téléphones pliables compris) : voir [android/](android/README.md).
+
 Les calculs sont des modèles physiques simplifiés (inerties, masse effective à l'impact) : des tendances, pas des mesures. Twistweight et rigidité du catalogue sont des ordres de grandeur.

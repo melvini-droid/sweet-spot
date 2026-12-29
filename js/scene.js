@@ -355,7 +355,7 @@ function measure() {
   // Place prise par le panneau flottant (ordinateur) : on la mesure directement
   const pn = document.querySelector('.panel');
   RES.right = pn && getComputedStyle(pn).position === 'absolute' ? Math.max(0, host.getBoundingClientRect().right - pn.getBoundingClientRect().left + 16) : 0;
-  RES.top = h && W < 640 ? Math.min(96, h.offsetHeight - 10) : 56;
+  RES.top = h && host.ownerDocument.defaultView.innerWidth < 980 ? Math.min(96, h.offsetHeight - 10) : 56;
   for (const k in tags) tags[k]._w = null;
   dirty = true;
 }
